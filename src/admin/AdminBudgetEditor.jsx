@@ -23,6 +23,7 @@ import {
   tradeLabel,
 } from './budgetModel.js'
 import { downloadBudgetPdf } from './budgetPdf.js'
+import ConfirmButton from './ConfirmButton.jsx'
 
 const API_URL = import.meta.env.VITE_API_URL
 const MAX_ROOMS = 20
@@ -117,10 +118,7 @@ export default function AdminBudgetEditor({ token, onUnauthorized, budget, onSav
       const index = d.rooms.findIndex((r) => r.id === room.id)
       return { ...d, rooms: [...d.rooms.slice(0, index + 1), copy, ...d.rooms.slice(index + 1)] }
     })
-  const removeRoom = (room, index) => {
-    if ((room.type || room.extras.length) && !confirm(`¿Quitar "${placeTitle(room, index)}" con todo lo que cargaste?`)) return
-    setData((d) => ({ ...d, rooms: d.rooms.filter((r) => r.id !== room.id) }))
-  }
+  const removeRoom = (room) => setData((d) => ({ ...d, rooms: d.rooms.filter((r) => r.id !== room.id) }))
 
   const save = async () => {
     setMessage(null)
@@ -161,17 +159,17 @@ export default function AdminBudgetEditor({ token, onUnauthorized, budget, onSav
     }
   }
 
-  const close = () => {
-    if (dirty && !confirm('Hay cambios sin guardar. ¿Salir igual?')) return
-    onClose()
-  }
 
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, flexWrap: 'wrap', marginBottom: 20 }}>
-        <button className="btn btn-outline" onClick={close}>
-          ← Presupuestos
-        </button>
+        <ConfirmButton
+          label="← Presupuestos"
+          question="Hay cambios sin guardar. ¿Salir igual?"
+          skipConfirm={!dirty}
+          onConfirm={onClose}
+          style={{ padding: '16px 30px', fontSize: '0.95rem' }}
+        />
         <p style={{ fontSize: '0.85rem', color: 'var(--gray-700)' }}>
           {calcState === 'calculating' ? 'Calculando…' : dirty ? 'Cambios sin guardar' : id ? 'Guardado ✓' : 'Nuevo presupuesto'}
         </p>
@@ -215,9 +213,13 @@ export default function AdminBudgetEditor({ token, onUnauthorized, budget, onSav
           items={data.breakdown?.byRoom?.[room.id] || []}
           onChange={(patch) => updateRoom(room.id, patch)}
           onDuplicate={data.rooms.length < MAX_ROOMS ? () => duplicateRoom(room) : null}
-          onRemove={data.rooms.length > 1 ? () => removeRoom(room, index) : null}
+          onRemove={() => removeRoom(room)}
         />
       ))}
+
+      {data.rooms.length === 0 && (
+        <p style={{ ...card, color: 'var(--gray-700)', fontSize: '0.9rem' }}>No hay habitaciones. Agregá una o dejá solo los ítems generales.</p>
+      )}
 
       <button className="btn btn-outline" style={{ width: '100%', marginBottom: 20 }} onClick={addRoom} disabled={data.rooms.length >= MAX_ROOMS}>
         + Agregar habitación
@@ -366,11 +368,13 @@ function RoomCard({ room, index, items, onChange, onDuplicate, onRemove }) {
               Duplicar
             </button>
           )}
-          {onRemove && (
-            <button className="btn btn-outline" style={{ padding: '6px 10px', fontSize: '0.7rem' }} onClick={onRemove} aria-label={`Quitar ${placeTitle(room, index)}`}>
-              Quitar
-            </button>
-          )}
+          <ConfirmButton
+            label="Quitar"
+            question={`¿Quitar ${placeTitle(room, index)}?`}
+            skipConfirm={!room.type && room.extras.length === 0}
+            onConfirm={onRemove}
+            ariaLabel={`Quitar ${placeTitle(room, index)}`}
+          />
         </div>
       </div>
 

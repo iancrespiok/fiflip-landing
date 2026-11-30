@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import AdminBudgetEditor from './AdminBudgetEditor.jsx'
 import { emptyBudget, formatNumber } from './budgetModel.js'
 import { downloadBudgetPdf } from './budgetPdf.js'
+import ConfirmButton from './ConfirmButton.jsx'
 
 const API_URL = import.meta.env.VITE_API_URL
 
@@ -78,7 +79,6 @@ export default function AdminBudgetsPage({ token, onLogout }) {
   }
 
   const remove = async (b) => {
-    if (!confirm(`¿Eliminar el presupuesto de ${b.clientName}? No se puede deshacer.`)) return
     setError('')
     const res = await fetch(`${API_URL}/api/admin/budgets/${b.id}`, { method: 'DELETE', headers: authHeaders })
     if (res.status === 401) return onLogout()
@@ -143,9 +143,13 @@ export default function AdminBudgetsPage({ token, onLogout }) {
                 <button className="btn btn-outline" style={{ padding: '9px 14px', fontSize: '0.75rem' }} onClick={() => downloadPdf(b.id)} disabled={busyId === b.id}>
                   PDF
                 </button>
-                <button className="btn btn-outline" style={{ padding: '9px 14px', fontSize: '0.75rem' }} onClick={() => remove(b)} aria-label={`Eliminar presupuesto de ${b.clientName}`}>
-                  Eliminar
-                </button>
+                <ConfirmButton
+                  label="Eliminar"
+                  question="¿Eliminar? No se puede deshacer."
+                  onConfirm={() => remove(b)}
+                  ariaLabel={`Eliminar presupuesto de ${b.clientName}`}
+                  style={{ padding: '9px 14px', fontSize: '0.75rem' }}
+                />
               </div>
             </div>
           ))}
