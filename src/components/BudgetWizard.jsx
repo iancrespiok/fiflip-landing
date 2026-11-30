@@ -2,7 +2,7 @@ import { useState } from 'react'
 
 const API_URL = import.meta.env.VITE_API_URL
 
-const ROOM_TYPES = [
+export const ROOM_TYPES = [
   { key: 'BANO', label: 'Baño' },
   { key: 'COCINA', label: 'Cocina' },
   { key: 'HABITACION', label: 'Habitación' },
@@ -64,19 +64,19 @@ export const QUESTIONS = {
 const DEFAULT_ALTURA = '2.6'
 const DEFAULT_ALTURA_EXTERIOR = '1.5' // altura de las paredes de un patio, balcón o terraza (no tiene techo)
 
-function defaultAltura(type) {
+export function defaultAltura(type) {
   return type === 'TERRAZA' ? DEFAULT_ALTURA_EXTERIOR : DEFAULT_ALTURA
 }
 
 // Nombres típicos de cada tipo de espacio, como placeholder (en gris) del campo de nombre.
-const NAME_PLACEHOLDERS = {
+export const NAME_PLACEHOLDERS = {
   BANO: 'Ej: Baño principal o Toilette',
   COCINA: 'Ej: Cocina o Cocina-comedor',
   HABITACION: 'Ej: Comedor, Living o Playroom',
   PASILLO: 'Ej: Pasillo o Hall de entrada',
   TERRAZA: 'Ej: Patio, Balcón o Terraza',
 }
-const DEFAULT_NAME_PLACEHOLDER = 'Ej: Dormitorio principal'
+export const DEFAULT_NAME_PLACEHOLDER = 'Ej: Dormitorio principal'
 
 export function roomFloorM2(room) {
   return (Number(room.largo) || 0) * (Number(room.ancho) || 0)
