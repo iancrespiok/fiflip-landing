@@ -5,7 +5,7 @@ description: Fast orientation for the Fiflip real estate project — the fiflip-
 
 # Fiflip project context
 
-Fiflip (fiflip.realestate) has two wings: renovation leads (refacciones) and
+Fiflip (site: https://fiflip-landing.vercel.app — `fiflip.realestate` is only the Instagram handle, not a domain) has two wings: renovation leads (refacciones) and
 real-estate flipping investment leads. This skill orients a fresh session
 fast — read it in full before touching either repo.
 

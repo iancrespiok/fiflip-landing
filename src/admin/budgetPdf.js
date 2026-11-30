@@ -10,6 +10,8 @@ const MARGIN_X = 72
 const CONTENT_W = PAGE_W - MARGIN_X * 2
 const CONTENT_TOP = 104
 const CONTENT_BOTTOM = PAGE_H - 92
+const INSTAGRAM_URL = 'https://www.instagram.com/fiflip.realestate/'
+const WEB_URL = 'https://fiflip-landing.vercel.app/'
 
 async function loadLogo() {
   try {
@@ -39,23 +41,26 @@ function drawChrome(doc, logo) {
   doc.setFontSize(12)
   doc.setTextColor(20, 20, 20)
   const handle = 'fiflip.realestate'
-  const web = 'fiflip.realestate'
+  const web = 'fiflip-landing.vercel.app'
   const gap = 46
   const handleW = doc.getTextWidth(handle)
   const webW = doc.getTextWidth(web)
   const total = 18 + handleW + gap + 18 + webW
   let x = (PAGE_W - total) / 2
 
+  // Ícono + texto de cada uno son un link clickeable.
   doc.roundedRect(x, y - 11, 14, 14, 4, 4, 'S') // ícono de Instagram
   doc.circle(x + 7, y - 4, 3.2, 'S')
   doc.circle(x + 11, y - 8, 0.6, 'F')
   doc.text(handle, x + 18, y + 1)
+  doc.link(x - 2, y - 14, 18 + handleW + 4, 20, { url: INSTAGRAM_URL })
   x += 18 + handleW + gap
 
   doc.circle(x + 7, y - 4, 7, 'S') // ícono de globo
   doc.ellipse(x + 7, y - 4, 3, 7, 'S')
   doc.line(x, y - 4, x + 14, y - 4)
   doc.text(web, x + 18, y + 1)
+  doc.link(x - 2, y - 14, 18 + webW + 4, 20, { url: WEB_URL })
 }
 
 export async function downloadBudgetPdf(data) {
