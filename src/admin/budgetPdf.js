@@ -11,7 +11,7 @@ const CONTENT_W = PAGE_W - MARGIN_X * 2
 const CONTENT_TOP = 104
 const CONTENT_BOTTOM = PAGE_H - 92
 const INSTAGRAM_URL = 'https://www.instagram.com/fiflip.realestate/'
-const WEB_URL = 'https://fiflip.realestate'
+const WEB_URL = 'https://fiflip-landing.vercel.app/'
 
 async function loadLogo() {
   try {
@@ -41,7 +41,7 @@ function drawChrome(doc, logo) {
   doc.setFontSize(12)
   doc.setTextColor(20, 20, 20)
   const handle = 'fiflip.realestate'
-  const web = 'fiflip.realestate'
+  const web = 'fiflip-landing.vercel.app'
   const gap = 46
   const handleW = doc.getTextWidth(handle)
   const webW = doc.getTextWidth(web)
