@@ -148,6 +148,27 @@ catalog). `PricingSeeder` keeps the catalog in sync on every boot
 an admin already edited for a key that still exists) — see gotcha #8
 below before adding another `PricingUnit` value.
 
+### "Generar presupuesto" (admin)
+
+Admin tab (`AdminBudgetsPage` → `AdminBudgetEditor`, replaced the old
+"Costos" tab) for building a client quote: all rooms on one page, each with
+the calculator checklist plus free "ítems adicionales" (description, rubro,
+material, labor), plus a "General" list for whole-property work (plumbing,
+electrical panel...). `POST /api/admin/budget/breakdown` returns each
+checklist item's cost **without margin**, split into material/labor and
+tagged with a `Trade` (rubro — mapping in `RoomItemCatalog.tradeOf`); the
+frontend sums everything into the per-rubro sheet and applies the budget's
+own editable margin. Saved budgets (`saved_budgets` table,
+`/api/admin/budgets` CRUD) store the whole editor state as an opaque JSON
+string (`data`), including the breakdown snapshot, so a saved budget's PDF
+keeps its original prices even after "Precios" changes ("Recalcular con
+precios actuales" refreshes it on purpose). The client PDF
+(`src/admin/budgetPdf.js`, jsPDF, lazy-loaded) copies the format of
+FiFlip's hand-made quotes: logo bar, payment terms, tasks per room, final
+price in USD when a rate is set — never costs or rubros. Task wording for
+the PDF lives in `budgetModel.js` (`TASK_TEXT`), separate from the public
+checklist labels.
+
 ## Design system
 
 Strict monochrome black/white brutalist look — bold 2px borders, hard

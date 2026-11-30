@@ -3,7 +3,7 @@ import AdminLogin from './AdminLogin.jsx'
 import AdminHeader from './AdminHeader.jsx'
 import AdminProjectsPage from './AdminProjectsPage.jsx'
 import AdminBudgetPricingPage from './AdminBudgetPricingPage.jsx'
-import AdminBudgetCostPage from './AdminBudgetCostPage.jsx'
+import AdminBudgetsPage from './AdminBudgetsPage.jsx'
 
 export default function AdminApp() {
   const [token, setToken] = useState(() => localStorage.getItem('fiflip_admin_token'))
@@ -24,7 +24,7 @@ export default function AdminApp() {
         <AdminHeader tab={tab} onTabChange={setTab} onLogout={onLogout} />
         {tab === 'projects' && <AdminProjectsPage token={token} onLogout={onLogout} />}
         {tab === 'pricing' && <AdminBudgetPricingPage token={token} onLogout={onLogout} />}
-        {tab === 'cost' && <AdminBudgetCostPage token={token} onLogout={onLogout} />}
+        {tab === 'budgets' && <AdminBudgetsPage token={token} onLogout={onLogout} />}
       </div>
     </div>
   )
