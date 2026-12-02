@@ -41,7 +41,7 @@ function drawChrome(doc, logo) {
   doc.setFontSize(12)
   doc.setTextColor(20, 20, 20)
   const handle = 'fiflip.realestate'
-  const web = 'fiflip-landing.vercel.app'
+  const web = 'fiflip.com' // el texto que se lee; el link va a WEB_URL
   const gap = 46
   const handleW = doc.getTextWidth(handle)
   const webW = doc.getTextWidth(web)
