@@ -22,6 +22,12 @@ export default function AdminHeader({ tab, onTabChange, onLogout }) {
           >
             Generar presupuesto
           </button>
+          <button
+            className={tab === 'methodology' ? 'btn' : 'btn btn-outline'}
+            onClick={() => onTabChange('methodology')}
+          >
+            Cómo se calcula
+          </button>
         </nav>
       </div>
       <button className="btn btn-outline" onClick={onLogout}>

@@ -186,6 +186,14 @@ brands in `data.brands` like it does prices; budgets saved before brands
 existed use the current ones. The PDF footer reads "fiflip.com" but links
 to https://fiflip-landing.vercel.app/.
 
+The admin tab "Cómo se calcula" (`AdminMethodologyPage`) documents every
+formula for the user. It is generated, not hand-written: formulas come from
+`GET /api/admin/budget/methodology` (built from `RoomItemCatalog`), prices
+from `/pricing`, and the per-item examples from a real `/breakdown` call —
+so a new checklist item or formula shows up there automatically. Keep its
+prose (steps about margin, rounding, USD, snapshots) in sync if those rules
+change.
+
 "Cambiar pisos" has a floor type, admin-only: `CERAMICO` (default, and the
 only one the public calculator uses), `PARQUET` (pulir y plastificar) or
 `PVC` (clic). The room's `floorType` goes in the breakdown request
