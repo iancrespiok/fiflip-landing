@@ -111,9 +111,14 @@ export function checkedKeys(room) {
 }
 
 // Lo único que cambia el cálculo del backend: si esto no cambió, el desglose guardado sigue valiendo.
+// El tipo de piso solo se agrega si no es cerámico, para que los presupuestos guardados antes de
+// existir no se recalculen solos al abrirlos.
 export function calcKey(rooms) {
   return JSON.stringify(
-    rooms.filter(isRoomComplete).map((r) => [r.id, r.type, +r.largo, +r.ancho, +r.altura, checkedKeys(r), floorType(r)]),
+    rooms.filter(isRoomComplete).map((r) => {
+      const key = [r.id, r.type, +r.largo, +r.ancho, +r.altura, checkedKeys(r)]
+      return floorType(r) === 'CERAMICO' ? key : [...key, floorType(r)]
+    }),
   )
 }
 
