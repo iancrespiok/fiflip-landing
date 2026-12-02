@@ -107,7 +107,7 @@ export const PRESETS = [
     key: 'ppr',
     label: 'Plomería PPR',
     trade: 'PLOMERIA',
-    description: 'Cambio de todo el tendido de plomería de agua fría y caliente por cañerías de PPR con termofusión (estándar actual).',
+    description: 'Cambio de todo el tendido de plomería de agua fría y caliente por cañerías de PPR con termofusión, el estándar actual.',
     materialKey: 'ppr_plumbing_material_fixed',
     laborKey: 'ppr_plumbing_labor_fixed',
   },
@@ -216,6 +216,37 @@ export function summarize(data) {
   return { lines, byTrade, material, labor, cost, marginPercent, margin: price - cost, price, priceUsd }
 }
 
+// Qué marcas de referencia (pestaña "Precios") lleva cada tarea del PDF: clave del checklist → tipo
+// de material. Los pisos dependen del tipo de piso y los ítems frecuentes, de cuál es.
+const BRAND_BY_ITEM = {
+  sanitarios: 'SANITARIOS',
+  revestimientos: 'CERAMICOS',
+  griferias: 'GRIFERIAS',
+  vanitory: 'VANITORY',
+  mesadas: 'MESADAS',
+  pintar: 'PINTURA',
+  enchufes: 'ELECTRICIDAD',
+  aire: 'AIRE',
+  abertura: 'ABERTURAS',
+}
+const BRAND_BY_FLOOR = { CERAMICO: 'CERAMICOS', PVC: 'PVC', PARQUET: 'PARQUET' }
+const BRAND_BY_PRESET = { ppr: 'PPR', electricidad: 'ELECTRICIDAD' }
+// Aclaraciones que no son marcas: salen entre paréntesis tal cual.
+const SPEC_BRANDS = new Set(['ABERTURAS'])
+
+// "Cambio de sanitarios." → "Cambio de sanitarios (marcas de referencia: Ferrum, Roca)."
+function withBrands(text, brandKey, brands) {
+  const value = brandKey && brands?.[brandKey]?.trim()
+  if (!value) return text
+  const note = SPEC_BRANDS.has(brandKey) ? value : `marcas de referencia: ${value}`
+  return `${text.replace(/\.\s*$/, '')} (${note}).`
+}
+
+// { CERAMICOS: 'Alberdi, Cerro Negro', ... } a partir de lo que devuelve GET /api/admin/budget/brands.
+export function brandsMap(list) {
+  return Object.fromEntries(list.map((b) => [b.key, b.brands]))
+}
+
 // Precio de cada lugar (General y cada habitación con costo) con el margen aplicado, en la moneda del
 // precio final. Se redondea cada uno y la diferencia de redondeo va al más caro, así la lista suma
 // exactamente el precio final.
@@ -244,12 +275,17 @@ export function formatPlacePrice(summary, value) {
 // Lo que va en "Tareas a realizar" del PDF: una sección por lugar, salteando los que no tienen tareas.
 export function taskSections(data) {
   const sections = []
-  const general = data.generalItems.map((x) => x.description.trim()).filter(Boolean)
+  const brands = data.brands
+  const extraTasks = (items) =>
+    items.filter((x) => x.description.trim()).map((x) => withBrands(x.description.trim(), BRAND_BY_PRESET[x.preset], brands))
+  const general = extraTasks(data.generalItems)
   if (general.length) sections.push({ title: 'General', tasks: general })
   data.rooms.forEach((room, i) => {
     const tasks = [
-      ...(room.type ? checkedKeys(room).map((k) => taskText(room, k)) : []),
-      ...room.extras.map((x) => x.description.trim()).filter(Boolean),
+      ...(room.type
+        ? checkedKeys(room).map((k) => withBrands(taskText(room, k), k === 'pisos' ? BRAND_BY_FLOOR[floorType(room)] : BRAND_BY_ITEM[k], brands))
+        : []),
+      ...extraTasks(room.extras),
     ]
     if (tasks.length) sections.push({ title: placeTitleWithSize(room, i), tasks })
   })

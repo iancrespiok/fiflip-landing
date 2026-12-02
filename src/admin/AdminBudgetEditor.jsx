@@ -15,6 +15,7 @@ import {
   checkedKeys,
   FLOOR_TYPES,
   floorType,
+  brandsMap,
   formatFinalPrice,
   formatPlacePrice,
   isRoomComplete,
@@ -49,6 +50,7 @@ export default function AdminBudgetEditor({ token, onUnauthorized, budget, onSav
   const [message, setMessage] = useState(null) // { type: 'ok' | 'error', text }
   const [pdfBusy, setPdfBusy] = useState(false)
   const [prices, setPrices] = useState(null) // { clave: precio } de la pestaña "Precios"
+  const [currentBrands, setCurrentBrands] = useState(null) // marcas de referencia actuales de "Precios"
 
   const authHeaders = { Authorization: `Bearer ${token}` }
   const update = (patch) => setData((d) => ({ ...d, ...patch }))
@@ -66,6 +68,17 @@ export default function AdminBudgetEditor({ token, onUnauthorized, budget, onSav
         if (margin) setData((d) => (d.marginPercent === '' ? { ...d, marginPercent: String(margin.price) } : d))
       })
       .catch(() => setPrices({}))
+
+    // Como los precios, las marcas quedan guardadas con el presupuesto: uno nuevo toma las actuales y
+    // uno guardado conserva las suyas hasta "Recalcular con precios actuales".
+    fetch(`${API_URL}/api/admin/budget/brands`, { headers: authHeaders })
+      .then((res) => (res.ok ? res.json() : []))
+      .then((list) => {
+        const brands = brandsMap(list)
+        setCurrentBrands(brands)
+        if (!budget.id) setData((d) => (d.brands ? d : { ...d, brands }))
+      })
+      .catch(() => setCurrentBrands({}))
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const key = calcKey(data.rooms)
@@ -129,9 +142,13 @@ export default function AdminBudgetEditor({ token, onUnauthorized, budget, onSav
     })
   const removeRoom = (room) => setData((d) => ({ ...d, rooms: d.rooms.filter((r) => r.id !== room.id) }))
 
+  // Los presupuestos guardados antes de que existieran las marcas usan las actuales.
+  const withBrands = (d) => (d.brands ? d : { ...d, brands: currentBrands || {} })
+
   const save = async () => {
     setMessage(null)
     setSaving(true)
+    const full = withBrands(data)
     try {
       const res = await fetch(`${API_URL}/api/admin/budgets${id ? `/${id}` : ''}`, {
         method: id ? 'PUT' : 'POST',
@@ -140,14 +157,15 @@ export default function AdminBudgetEditor({ token, onUnauthorized, budget, onSav
           clientName: data.clientName.trim(),
           priceTotal: summary.price,
           usdRate: Number(data.usdRate) > 0 ? Number(data.usdRate) : null,
-          data: JSON.stringify(data),
+          data: JSON.stringify(full),
         }),
       })
       if (res.status === 401) return onUnauthorized()
       if (!res.ok) throw new Error('save failed')
       const saved = await res.json()
       setId(saved.id)
-      setSavedJson(JSON.stringify(data))
+      setData(full)
+      setSavedJson(JSON.stringify(full))
       setMessage({ type: 'ok', text: 'Presupuesto guardado.' })
       onSaved()
     } catch {
@@ -160,7 +178,7 @@ export default function AdminBudgetEditor({ token, onUnauthorized, budget, onSav
   const downloadPdf = async () => {
     setPdfBusy(true)
     try {
-      await downloadBudgetPdf(data)
+      await downloadBudgetPdf(withBrands(data))
     } catch {
       setMessage({ type: 'error', text: 'No pudimos generar el PDF.' })
     } finally {
@@ -261,9 +279,9 @@ export default function AdminBudgetEditor({ token, onUnauthorized, budget, onSav
           <button
             className="btn btn-outline"
             style={{ padding: '8px 14px', fontSize: '0.75rem' }}
-            onClick={() => update({ breakdownKey: null })}
+            onClick={() => update({ breakdownKey: null, brands: currentBrands ?? data.brands })}
             disabled={calcState === 'calculating'}
-            title="Vuelve a calcular el checklist con los precios actuales de la pestaña Precios"
+            title="Vuelve a calcular el checklist con los precios actuales de la pestaña Precios y toma las marcas de referencia actuales"
           >
             Recalcular con precios actuales
           </button>

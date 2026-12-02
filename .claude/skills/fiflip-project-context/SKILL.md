@@ -176,6 +176,16 @@ difference on the biggest one so the list adds up to the total exactly.
 plumbing, rewiring + panel, drains, debris/cleanup) that prefill the
 description, rubro and cost from the `FRECUENTES` pricing group.
 
+Reference brands (`reference_brands` table, `/api/admin/budget/brands`
+GET/PUT, edited at the bottom of "Precios") are free text per material type
+(CERAMICOS, GRIFERIAS, SANITARIOS, ...). `budgetModel.js` maps checklist
+keys / floor types / presets to a type (`BRAND_BY_*`) and the PDF appends
+"(marcas de referencia: X)" to each task; ABERTURAS is a spec
+("línea Módena…") shown without that prefix. Each budget snapshots the
+brands in `data.brands` like it does prices; budgets saved before brands
+existed use the current ones. The PDF footer reads "fiflip.com" but links
+to https://fiflip-landing.vercel.app/.
+
 "Cambiar pisos" has a floor type, admin-only: `CERAMICO` (default, and the
 only one the public calculator uses), `PARQUET` (pulir y plastificar) or
 `PVC` (clic). The room's `floorType` goes in the breakdown request
