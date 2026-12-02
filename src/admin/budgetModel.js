@@ -1,4 +1,4 @@
-import { QUESTIONS, defaultAltura, roomTypeLabel } from '../components/BudgetWizard.jsx'
+import { QUESTIONS, defaultAltura, formatM2, roomTypeLabel } from '../components/BudgetWizard.jsx'
 
 // Rubros del resumen. Las claves son las del enum Trade del backend, que le asigna el rubro a cada
 // ítem del checklist; los ítems adicionales llevan el rubro que se elige a mano.
@@ -74,6 +74,17 @@ export function taskText(room, key) {
 // presupuestos de FiFlip. Sin tipo todavía, "Habitación N".
 export function placeTitle(room, index) {
   return room.nombre.trim() || (room.type ? roomTypeLabel(room) : `Habitación ${index + 1}`)
+}
+
+// Para el PDF: el nombre con las medidas, "Living (5 × 4 m = 20 m²)", así el cliente las puede
+// corroborar. Sin medidas cargadas, solo el nombre.
+export function placeTitleWithSize(room, index) {
+  const title = placeTitle(room, index)
+  const largo = Number(room.largo)
+  const ancho = Number(room.ancho)
+  if (!(largo > 0 && ancho > 0)) return title
+  const n = (v) => formatM2(v).toLocaleString('es-AR')
+  return `${title} (${n(largo)} × ${n(ancho)} m = ${n(largo * ancho)} m²)`
 }
 
 export function newId() {
@@ -214,7 +225,7 @@ export function placePrices(data, summary = summarize(data)) {
   if (data.generalItems.length) places.push({ title: 'General', cost: extrasCost(data.generalItems) })
   data.rooms.forEach((room, i) => {
     const checklist = (data.breakdown?.byRoom?.[room.id] || []).reduce((s, item) => s + item.material + item.labor, 0)
-    places.push({ title: placeTitle(room, i), cost: checklist + extrasCost(room.extras) })
+    places.push({ title: placeTitleWithSize(room, i), cost: checklist + extrasCost(room.extras) })
   })
   const priced = places.filter((p) => p.cost > 0)
   if (summary.cost <= 0) return []
@@ -240,7 +251,7 @@ export function taskSections(data) {
       ...(room.type ? checkedKeys(room).map((k) => taskText(room, k)) : []),
       ...room.extras.map((x) => x.description.trim()).filter(Boolean),
     ]
-    if (tasks.length) sections.push({ title: placeTitle(room, i), tasks })
+    if (tasks.length) sections.push({ title: placeTitleWithSize(room, i), tasks })
   })
   return sections
 }
