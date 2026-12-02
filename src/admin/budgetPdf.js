@@ -1,8 +1,8 @@
-import { formatFinalPrice, summarize, taskSections } from './budgetModel.js'
+import { formatFinalPrice, formatPlacePrice, placePrices, summarize, taskSections } from './budgetModel.js'
 
 // PDF para el cliente con el formato de los presupuestos de FiFlip (como el de Meli): barra con el
-// logo arriba, aclaraciones y forma de pago, tareas por ambiente y precio final. No lleva costos ni
-// rubros: eso queda solo en el admin. Times es una de las fuentes que trae jsPDF y es la del modelo.
+// logo arriba, aclaraciones y forma de pago, tareas por ambiente y precio por ambiente y total. No
+// lleva costos ni rubros: eso queda solo en el admin. Times es una de las fuentes que trae jsPDF y es la del modelo.
 
 const PAGE_W = 595.28 // A4 en puntos
 const PAGE_H = 841.89
@@ -138,9 +138,32 @@ export async function downloadBudgetPdf(data) {
     })
   }
 
-  ensure(110)
+  // Precio de cada ambiente y el total, en dos columnas (nombre a la izquierda, precio a la derecha).
+  const places = placePrices(data, summary)
+  ensure(110 + places.length * 20)
   heading('Precio final', 20)
-  write(formatFinalPrice(summary), { size: 20, style: 'bold', gapAfter: 8 })
+  const row = (label, value, { size = 12, style = 'normal' } = {}) => {
+    doc.setFont('times', style)
+    doc.setFontSize(size)
+    const valueW = doc.getTextWidth(value)
+    const lines = doc.splitTextToSize(label, CONTENT_W - valueW - 24)
+    const lineH = size * 1.2
+    ensure(lines.length * lineH + 6)
+    doc.text(lines, MARGIN_X, y + size * 0.8)
+    doc.text(value, MARGIN_X + CONTENT_W, y + size * 0.8, { align: 'right' })
+    y += lines.length * lineH + 6
+  }
+  if (places.length > 1) {
+    places.forEach((p) => row(p.title, formatPlacePrice(summary, p.price)))
+    doc.setDrawColor(20, 20, 20)
+    doc.setLineWidth(1)
+    doc.line(MARGIN_X, y + 2, MARGIN_X + CONTENT_W, y + 2)
+    y += 10
+    row('Total', formatFinalPrice(summary), { size: 20, style: 'bold' })
+    y += 4
+  } else {
+    write(formatFinalPrice(summary), { size: 20, style: 'bold', gapAfter: 8 })
+  }
   write('El precio podrá variar en función de la selección de materiales y marcas indicados.', { size: 9.5, style: 'bold', gapAfter: 3 })
   write(
     'Los márgenes de "calidad" en el rango de precio indicado es en función a los trabajos ya realizados en FiFlip accesibles mediante nuestro Instagram o webpage.',

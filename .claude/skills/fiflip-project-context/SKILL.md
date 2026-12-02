@@ -169,6 +169,13 @@ price in USD when a rate is set — never costs or rubros. Task wording for
 the PDF lives in `budgetModel.js` (`TASK_TEXT`), separate from the public
 checklist labels.
 
+The PDF's "Precio final" lists each place's price (General + rooms, with
+margin) and the total; `placePrices` rounds each and puts the rounding
+difference on the biggest one so the list adds up to the total exactly.
+"General" has quick-add buttons (`PRESETS` in `budgetModel.js`: PPR
+plumbing, rewiring + panel, drains, debris/cleanup) that prefill the
+description, rubro and cost from the `FRECUENTES` pricing group.
+
 "Cambiar pisos" has a floor type, admin-only: `CERAMICO` (default, and the
 only one the public calculator uses), `PARQUET` (pulir y plastificar) or
 `PVC` (clic). The room's `floorType` goes in the breakdown request
