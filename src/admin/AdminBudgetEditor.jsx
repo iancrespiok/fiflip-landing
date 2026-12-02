@@ -13,6 +13,8 @@ import {
   TRADES,
   calcKey,
   checkedKeys,
+  FLOOR_TYPES,
+  floorType,
   formatFinalPrice,
   isRoomComplete,
   newExtra,
@@ -85,6 +87,7 @@ export default function AdminBudgetEditor({ token, onUnauthorized, budget, onSav
               ancho: Number(r.ancho),
               altura: Number(r.altura),
               itemKeys: checkedKeys(r),
+              floorType: floorType(r),
             })),
           }),
         })
@@ -454,6 +457,25 @@ function RoomCard({ room, index, items, onChange, onDuplicate, onRemove }) {
               </label>
             ))}
           </div>
+          {room.answers.pisos && questions.some((q) => q.key === 'pisos') && (
+            <div style={{ marginTop: 14 }}>
+              <p style={smallLabel}>Tipo de piso</p>
+              <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }} role="group" aria-label="Tipo de piso">
+                {FLOOR_TYPES.map((f) => (
+                  <button
+                    key={f.key}
+                    type="button"
+                    className={f.key === floorType(room) ? 'btn' : 'btn btn-outline'}
+                    style={{ padding: '8px 12px', fontSize: '0.72rem' }}
+                    aria-pressed={f.key === floorType(room)}
+                    onClick={() => onChange({ floorType: f.key })}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           {missingSize && checkedKeys(room).length > 0 && (
             <p className="form-error" style={{ marginTop: 14 }}>
               Completá largo, ancho y alto para calcular el checklist de este ambiente.

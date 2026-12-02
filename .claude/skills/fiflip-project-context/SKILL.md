@@ -169,6 +169,14 @@ price in USD when a rate is set — never costs or rubros. Task wording for
 the PDF lives in `budgetModel.js` (`TASK_TEXT`), separate from the public
 checklist labels.
 
+"Cambiar pisos" has a floor type, admin-only: `CERAMICO` (default, and the
+only one the public calculator uses), `PARQUET` (pulir y plastificar) or
+`PVC` (clic). The room's `floorType` goes in the breakdown request
+(optional field on `RoomRequest`; missing → cerámico) and the backend swaps
+the `pisos` pricing via `RoomItemCatalog.floorPricing` — keys
+`floor_*_m2`, `parquet_polish_*_m2`, `pvc_click_*_m2`, all editable in
+"Precios" under General.
+
 ## Design system
 
 Strict monochrome black/white brutalist look — bold 2px borders, hard

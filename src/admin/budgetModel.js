@@ -37,7 +37,6 @@ const TASK_TEXT = {
   techo: 'Bajada del techo con placas de yeso y colocación de luces dicroicas led.',
   pintar: 'Pintura de paredes y techo.',
   aire: 'Colocación de aire acondicionado con instalación incluida.',
-  pisos: 'Cambio de pisos.',
   placar: 'Cambio de puertas de placard.',
   luminaria: 'Cambio de luminaria a elección.',
   impermeabilizar: 'Impermeabilización de pisos con membrana.',
@@ -50,10 +49,24 @@ const TASK_TEXT_BY_TYPE = {
     abertura: 'Cambio de ventana.',
   },
   COCINA: { griferias: 'Cambio de grifería a elección.', abertura: 'Cambio de ventana.' },
-  TERRAZA: { pintar: 'Pintura exterior.', pisos: 'Cambio de piso.' },
+  TERRAZA: { pintar: 'Pintura exterior.' },
 }
 
-export function taskText(type, key) {
+// Qué se hace con "Cambiar pisos": el backend cobra cada uno con sus propios precios por m²
+// (configurables en Precios). Sin elegir, cerámico, que es lo que usa la calculadora pública.
+export const FLOOR_TYPES = [
+  { key: 'CERAMICO', label: 'Cerámico / porcelanato', task: 'Cambio de pisos por cerámicos o porcelanatos a elección.' },
+  { key: 'PARQUET', label: 'Pulir y plastificar parquet', task: 'Pulido y plastificado de pisos de parquet.' },
+  { key: 'PVC', label: 'PVC tipo clic', task: 'Colocación de pisos vinílicos PVC tipo clic.' },
+]
+
+export function floorType(room) {
+  return FLOOR_TYPES.some((f) => f.key === room.floorType) ? room.floorType : 'CERAMICO'
+}
+
+export function taskText(room, key) {
+  if (key === 'pisos') return FLOOR_TYPES.find((f) => f.key === floorType(room)).task
+  const type = room.type
   return TASK_TEXT_BY_TYPE[type]?.[key] || TASK_TEXT[key] || QUESTIONS[type]?.find((q) => q.key === key)?.label || key
 }
 
@@ -68,7 +81,7 @@ export function newId() {
 }
 
 export function newRoom() {
-  return { id: newId(), nombre: '', type: null, largo: '', ancho: '', altura: defaultAltura(null), answers: {}, extras: [] }
+  return { id: newId(), nombre: '', type: null, largo: '', ancho: '', altura: defaultAltura(null), answers: {}, floorType: 'CERAMICO', extras: [] }
 }
 
 export function newExtra() {
@@ -100,7 +113,7 @@ export function checkedKeys(room) {
 // Lo único que cambia el cálculo del backend: si esto no cambió, el desglose guardado sigue valiendo.
 export function calcKey(rooms) {
   return JSON.stringify(
-    rooms.filter(isRoomComplete).map((r) => [r.id, r.type, +r.largo, +r.ancho, +r.altura, checkedKeys(r)]),
+    rooms.filter(isRoomComplete).map((r) => [r.id, r.type, +r.largo, +r.ancho, +r.altura, checkedKeys(r), floorType(r)]),
   )
 }
 
@@ -117,7 +130,7 @@ export function summarize(data) {
   data.rooms.forEach((room, i) => {
     const place = placeTitle(room, i)
     ;(data.breakdown?.byRoom?.[room.id] || []).forEach((item) =>
-      lines.push({ place, description: taskText(room.type, item.key), trade: item.trade, material: item.material, labor: item.labor }),
+      lines.push({ place, description: taskText(room, item.key), trade: item.trade, material: item.material, labor: item.labor }),
     )
     room.extras.forEach((x) =>
       lines.push({ place, description: x.description || 'Ítem sin descripción', trade: x.trade, material: amount(x.material), labor: amount(x.labor) }),
@@ -149,7 +162,7 @@ export function taskSections(data) {
   if (general.length) sections.push({ title: 'General', tasks: general })
   data.rooms.forEach((room, i) => {
     const tasks = [
-      ...(room.type ? checkedKeys(room).map((k) => taskText(room.type, k)) : []),
+      ...(room.type ? checkedKeys(room).map((k) => taskText(room, k)) : []),
       ...room.extras.map((x) => x.description.trim()).filter(Boolean),
     ]
     if (tasks.length) sections.push({ title: placeTitle(room, i), tasks })
