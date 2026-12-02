@@ -88,6 +88,51 @@ export function newExtra() {
   return { id: newId(), description: '', trade: 'OTROS', material: '', labor: '' }
 }
 
+// Trabajos de toda la obra que se repiten en casi todos los presupuestos: se agregan a "General" con
+// un botón, con el texto del PDF y el costo de la pestaña "Precios" (grupo Frecuentes) ya cargados.
+// Después se editan como cualquier ítem.
+export const PRESETS = [
+  {
+    key: 'ppr',
+    label: 'Plomería PPR',
+    trade: 'PLOMERIA',
+    description: 'Cambio de todo el tendido de plomería de agua fría y caliente por cañerías de PPR con termofusión (estándar actual).',
+    materialKey: 'ppr_plumbing_material_fixed',
+    laborKey: 'ppr_plumbing_labor_fixed',
+  },
+  {
+    key: 'electricidad',
+    label: 'Tendido eléctrico y tablero',
+    trade: 'ELECTRICIDAD',
+    description:
+      'Cambio de todo el tendido eléctrico por cables nuevos y del tablero eléctrico, con térmicas separadas para iluminación, enchufes y refrigeración/calefacción.',
+    materialKey: 'electrical_rewire_material_fixed',
+    laborKey: 'electrical_rewire_labor_fixed',
+  },
+  {
+    key: 'desagues',
+    label: 'Desagües',
+    trade: 'PLOMERIA',
+    description: 'Cambio de desagües por cañerías de polipropileno.',
+    materialKey: 'drains_material_fixed',
+    laborKey: 'drains_labor_fixed',
+  },
+  {
+    key: 'escombros',
+    label: 'Escombros y limpieza',
+    trade: 'OTROS',
+    description: 'Retiro de escombros con volquetes y limpieza final de obra.',
+    materialKey: 'debris_cleanup_material_fixed',
+    laborKey: 'debris_cleanup_labor_fixed',
+  },
+]
+
+// prices: { clave de "Precios": precio }. Si la clave no está, el costo queda vacío para cargarlo a mano.
+export function presetExtra(preset, prices) {
+  const value = (k) => (prices[k] != null ? String(prices[k]) : '')
+  return { ...newExtra(), preset: preset.key, description: preset.description, trade: preset.trade, material: value(preset.materialKey), labor: value(preset.laborKey) }
+}
+
 export function emptyBudget() {
   return {
     version: 1,
@@ -160,6 +205,31 @@ export function summarize(data) {
   return { lines, byTrade, material, labor, cost, marginPercent, margin: price - cost, price, priceUsd }
 }
 
+// Precio de cada lugar (General y cada habitación con costo) con el margen aplicado, en la moneda del
+// precio final. Se redondea cada uno y la diferencia de redondeo va al más caro, así la lista suma
+// exactamente el precio final.
+export function placePrices(data, summary = summarize(data)) {
+  const extrasCost = (items) => items.reduce((s, x) => s + amount(x.material) + amount(x.labor), 0)
+  const places = []
+  if (data.generalItems.length) places.push({ title: 'General', cost: extrasCost(data.generalItems) })
+  data.rooms.forEach((room, i) => {
+    const checklist = (data.breakdown?.byRoom?.[room.id] || []).reduce((s, item) => s + item.material + item.labor, 0)
+    places.push({ title: placeTitle(room, i), cost: checklist + extrasCost(room.extras) })
+  })
+  const priced = places.filter((p) => p.cost > 0)
+  if (summary.cost <= 0) return []
+
+  const total = summary.priceUsd ?? summary.price
+  const rows = priced.map((p) => ({ title: p.title, price: Math.round((p.cost / summary.cost) * total) }))
+  const diff = total - rows.reduce((s, r) => s + r.price, 0)
+  if (diff !== 0) rows.reduce((max, r) => (r.price > max.price ? r : max), rows[0]).price += diff
+  return rows
+}
+
+export function formatPlacePrice(summary, value) {
+  return summary.priceUsd != null ? `$${formatNumber(value)} USD` : `$${formatNumber(value)} ARS`
+}
+
 // Lo que va en "Tareas a realizar" del PDF: una sección por lugar, salteando los que no tienen tareas.
 export function taskSections(data) {
   const sections = []
@@ -181,5 +251,5 @@ export function formatNumber(n) {
 
 // Como en el PDF de Meli: "$33.121 USD". Sin cotización, el precio queda en pesos.
 export function formatFinalPrice(summary) {
-  return summary.priceUsd != null ? `$${formatNumber(summary.priceUsd)} USD` : `$${formatNumber(summary.price)} ARS`
+  return formatPlacePrice(summary, summary.priceUsd ?? summary.price)
 }

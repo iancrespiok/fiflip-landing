@@ -16,11 +16,15 @@ import {
   FLOOR_TYPES,
   floorType,
   formatFinalPrice,
+  formatPlacePrice,
   isRoomComplete,
   newExtra,
   newId,
   newRoom,
+  PRESETS,
+  placePrices,
   placeTitle,
+  presetExtra,
   summarize,
   tradeLabel,
 } from './budgetModel.js'
@@ -44,22 +48,24 @@ export default function AdminBudgetEditor({ token, onUnauthorized, budget, onSav
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState(null) // { type: 'ok' | 'error', text }
   const [pdfBusy, setPdfBusy] = useState(false)
+  const [prices, setPrices] = useState(null) // { clave: precio } de la pestaña "Precios"
 
   const authHeaders = { Authorization: `Bearer ${token}` }
   const update = (patch) => setData((d) => ({ ...d, ...patch }))
   const updateRoom = (roomId, patch) =>
     setData((d) => ({ ...d, rooms: d.rooms.map((r) => (r.id === roomId ? { ...r, ...patch } : r)) }))
 
-  // Un presupuesto nuevo arranca con el margen de la pestaña "Precios"; uno guardado conserva el suyo.
+  // Precios de la pestaña "Precios": el costo de los ítems frecuentes y el margen con que arranca un
+  // presupuesto nuevo (uno guardado conserva el suyo).
   useEffect(() => {
-    if (data.marginPercent !== '') return
     fetch(`${API_URL}/api/admin/budget/pricing`, { headers: authHeaders })
       .then((res) => (res.ok ? res.json() : []))
       .then((items) => {
+        setPrices(Object.fromEntries(items.map((i) => [i.key, i.price])))
         const margin = items.find((i) => i.key === 'margin_percent')
         if (margin) setData((d) => (d.marginPercent === '' ? { ...d, marginPercent: String(margin.price) } : d))
       })
-      .catch(() => {})
+      .catch(() => setPrices({}))
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const key = calcKey(data.rooms)
@@ -205,6 +211,27 @@ export default function AdminBudgetEditor({ token, onUnauthorized, budget, onSav
         <p style={{ marginTop: 6, fontSize: '0.85rem', color: 'var(--gray-700)' }}>
           Trabajos que no son de un ambiente puntual: plomería, tablero eléctrico, zócalos, arreglo de puertas…
         </p>
+        <div style={{ marginTop: 16 }}>
+          <p style={smallLabel}>Frecuentes</p>
+          <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+            {PRESETS.map((p) => {
+              const added = data.generalItems.some((x) => x.preset === p.key)
+              return (
+                <button
+                  key={p.key}
+                  type="button"
+                  className="btn btn-outline"
+                  style={{ padding: '8px 12px', fontSize: '0.72rem' }}
+                  disabled={added || !prices}
+                  title={p.description}
+                  onClick={() => update({ generalItems: [...data.generalItems, presetExtra(p, prices)] })}
+                >
+                  {added ? `✓ ${p.label}` : `+ ${p.label}`}
+                </button>
+              )
+            })}
+          </div>
+        </div>
         <ExtraItems items={data.generalItems} onChange={(generalItems) => update({ generalItems })} />
       </section>
 
@@ -250,6 +277,7 @@ export default function AdminBudgetEditor({ token, onUnauthorized, budget, onSav
           </p>
         )}
         <TradeSheet summary={summary} />
+        <PlaceSheet data={data} summary={summary} />
         <details style={{ marginTop: 20 }}>
           <summary style={{ cursor: 'pointer', ...smallLabel }}>Detalle de cada ítem ({summary.lines.length})</summary>
           <LineSheet lines={summary.lines} />
@@ -536,6 +564,38 @@ function ExtraItems({ items, onChange }) {
       <button type="button" className="btn btn-outline" style={{ alignSelf: 'flex-start', padding: '8px 14px', fontSize: '0.75rem' }} onClick={() => onChange([...items, newExtra()])}>
         + Agregar ítem
       </button>
+    </div>
+  )
+}
+
+// Lo mismo que sale al pie del PDF: el precio de cada ambiente (con margen) y el total.
+function PlaceSheet({ data, summary }) {
+  const places = placePrices(data, summary)
+  if (places.length === 0) return null
+  return (
+    <div className="budget-sheet-wrap" style={{ marginTop: 20 }}>
+      <table className="budget-sheet">
+        <thead>
+          <tr>
+            <th>Precio por ambiente (con margen)</th>
+            <th className="num">Precio</th>
+          </tr>
+        </thead>
+        <tbody>
+          {places.map((p, i) => (
+            <tr key={i}>
+              <td>{p.title}</td>
+              <td className="num">{formatPlacePrice(summary, p.price)}</td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr className="price-row">
+            <td>Total</td>
+            <td className="num">{formatFinalPrice(summary)}</td>
+          </tr>
+        </tfoot>
+      </table>
     </div>
   )
 }
