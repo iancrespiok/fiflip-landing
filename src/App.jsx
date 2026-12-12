@@ -6,6 +6,7 @@ import InvestSection from './components/InvestSection.jsx'
 import PortfolioSection from './components/PortfolioSection.jsx'
 import ProjectDetailPage from './components/ProjectDetailPage.jsx'
 import BudgetCalculatorPage from './components/BudgetCalculatorPage.jsx'
+import LegalPage from './components/LegalPage.jsx'
 import Footer from './components/Footer.jsx'
 import WhatsAppButton from './components/WhatsAppButton.jsx'
 import AdminApp from './admin/AdminApp.jsx'
@@ -23,6 +24,8 @@ export default function App() {
   useEffect(() => {
     if (pathname.startsWith('/admin')) document.title = 'Admin | FiFlip'
     else if (pathname.startsWith('/presupuesto')) document.title = 'Presupuesto | FiFlip'
+    else if (pathname.startsWith('/privacidad')) document.title = 'Privacidad | FiFlip'
+    else if (pathname.startsWith('/terminos')) document.title = 'Términos | FiFlip'
     else if (!pathname.startsWith('/proyecto/')) document.title = 'FiFlip'
   }, [pathname])
 
@@ -42,6 +45,14 @@ export default function App() {
 
   if (pathname.startsWith('/presupuesto')) {
     return <BudgetCalculatorPage />
+  }
+
+  if (pathname.startsWith('/privacidad')) {
+    return <LegalPage doc="privacidad" />
+  }
+
+  if (pathname.startsWith('/terminos')) {
+    return <LegalPage doc="terminos" />
   }
 
   return (
