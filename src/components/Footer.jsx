@@ -1,3 +1,4 @@
+import { navigate } from '../router.js'
 import Logo from './Logo.jsx'
 
 export default function Footer() {
@@ -51,6 +52,12 @@ export default function Footer() {
             </a>
             <a href="#portfolio" style={{ textDecoration: 'none' }}>
               Proyectos
+            </a>
+            <a href="/terminos" onClick={(e) => { e.preventDefault(); navigate('/terminos') }} style={{ textDecoration: 'none' }}>
+              Términos
+            </a>
+            <a href="/privacidad" onClick={(e) => { e.preventDefault(); navigate('/privacidad') }} style={{ textDecoration: 'none' }}>
+              Privacidad
             </a>
           </div>
         </div>
