@@ -182,8 +182,9 @@ GET/PUT, edited at the bottom of "Precios") are free text per material type
 keys / floor types / presets to a type (`BRAND_BY_*`) and the PDF appends
 "(marcas de referencia: X)" to each task; ABERTURAS is a spec
 ("línea Módena…") shown without that prefix. Each budget snapshots the
-brands in `data.brands` like it does prices; budgets saved before brands
-existed use the current ones. The PDF footer reads "fiflip.com" but links
+brands in `data.brands` like it does prices; brands that are
+missing or empty in the snapshot (saved before that material type existed
+or had brands) are filled from the current ones (`withCurrentBrands`). The PDF footer reads "fiflip.com" but links
 to https://fiflip-landing.vercel.app/.
 
 The admin tab "Cómo se calcula" (`AdminMethodologyPage`) documents every

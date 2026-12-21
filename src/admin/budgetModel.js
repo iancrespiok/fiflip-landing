@@ -249,6 +249,13 @@ export function brandsMap(list) {
   return Object.fromEntries(list.map((b) => [b.key, b.brands]))
 }
 
+// Las marcas guardadas con el presupuesto, completando con las actuales las que estaban vacías o no
+// existían cuando se guardó (por ejemplo, un tipo de material nuevo cargado después en Precios).
+export function withCurrentBrands(saved, current) {
+  const kept = Object.entries(saved || {}).filter(([, value]) => value?.trim())
+  return { ...(current || {}), ...Object.fromEntries(kept) }
+}
+
 // Precio de cada lugar (General y cada habitación con costo) con el margen aplicado, en la moneda del
 // precio final. Se redondea cada uno y la diferencia de redondeo va al más caro, así la lista suma
 // exactamente el precio final.
