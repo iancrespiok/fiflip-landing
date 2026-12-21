@@ -42,6 +42,7 @@ export const QUESTIONS = {
     { key: 'revestimientos', label: 'Cambiar revestimientos (cerámicos pared y piso)' },
     { key: 'griferias', label: 'Cambiar grifería' },
     { key: 'mesadas', label: 'Cambiar mesada' },
+    { key: 'horno_anafe', label: 'Colocar horno y anafe nuevos' },
     { key: 'enchufes', label: 'Cambiar tapas de los enchufes' },
     { key: 'techo', label: 'Bajar el techo con placas de yeso y colocar luces dicroicas' },
     { key: 'pintar', label: 'Pintar paredes y techo' },
