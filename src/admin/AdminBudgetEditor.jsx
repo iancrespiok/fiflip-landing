@@ -31,6 +31,7 @@ import {
 } from './budgetModel.js'
 import { downloadBudgetPdf } from './budgetPdf.js'
 import ConfirmButton from './ConfirmButton.jsx'
+import MoneyInput from './MoneyInput.jsx'
 
 const API_URL = import.meta.env.VITE_API_URL
 const MAX_ROOMS = 20
@@ -219,7 +220,7 @@ export default function AdminBudgetEditor({ token, onUnauthorized, budget, onSav
           </div>
           <div className="field">
             <label htmlFor="b-usd">Cotización (ARS por USD)</label>
-            <input id="b-usd" type="number" min="0" value={data.usdRate} onChange={(e) => update({ usdRate: e.target.value })} placeholder="Vacío = precio en pesos" />
+            <MoneyInput id="b-usd" value={data.usdRate} onChange={(v) => update({ usdRate: v })} placeholder="Vacío = precio en pesos" />
           </div>
         </div>
       </section>
@@ -562,11 +563,11 @@ function ExtraItems({ items, onChange }) {
           </div>
           <div className="field">
             <label>Material $</label>
-            <input type="number" min="0" value={x.material} onChange={(e) => set(x.id, { material: e.target.value })} />
+            <MoneyInput value={x.material} onChange={(v) => set(x.id, { material: v })} />
           </div>
           <div className="field">
             <label>M. de obra $</label>
-            <input type="number" min="0" value={x.labor} onChange={(e) => set(x.id, { labor: e.target.value })} />
+            <MoneyInput value={x.labor} onChange={(v) => set(x.id, { labor: v })} />
           </div>
           <button
             type="button"

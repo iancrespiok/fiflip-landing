@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import MoneyInput from './MoneyInput.jsx'
 
 const API_URL = import.meta.env.VITE_API_URL
 
@@ -124,13 +125,7 @@ export default function AdminBudgetPricingPage({ token, onLogout }) {
                     <span style={{ fontSize: '0.85rem', color: 'var(--gray-700)' }}>
                       {i.unit === 'PERCENT' || i.unit === 'COVERAGE_M2' ? '' : '$'}
                     </span>
-                    <input
-                      type="number"
-                      step="0.01"
-                      value={i.price}
-                      onChange={(e) => updatePrice(i.key, e.target.value)}
-                      style={{ flex: 1 }}
-                    />
+                    <MoneyInput value={i.price} onChange={(v) => updatePrice(i.key, v)} style={{ flex: 1, minWidth: 0 }} />
                     <span style={{ fontSize: '0.75rem', color: 'var(--gray-400)', width: 50 }}>
                       {UNIT_LABEL[i.unit]}
                     </span>
