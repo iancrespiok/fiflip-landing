@@ -34,6 +34,7 @@ const TASK_TEXT = {
   ampliar: 'Ampliación del espacio (integración con living o ampliación de mesada).',
   muebles: 'Cambio de alacenas y muebles bajo mesada.',
   mesadas: 'Cambio de mesada por mármol o piedra a elección.',
+  horno_anafe: 'Colocación de horno y anafe nuevos con instalación incluida.',
   techo: 'Bajada del techo con placas de yeso y colocación de luces dicroicas led.',
   pintar: 'Pintura de paredes y techo.',
   aire: 'Colocación de aire acondicionado con instalación incluida.',
@@ -227,6 +228,7 @@ const BRAND_BY_ITEM = {
   pintar: 'PINTURA',
   enchufes: 'ELECTRICIDAD',
   aire: 'AIRE',
+  horno_anafe: 'HORNO_ANAFE',
   abertura: 'ABERTURAS',
 }
 const BRAND_BY_FLOOR = { CERAMICO: 'CERAMICOS', PVC: 'PVC', PARQUET: 'PARQUET' }
