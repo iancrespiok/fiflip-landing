@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import AdminBudgetEditor from './AdminBudgetEditor.jsx'
-import { brandsMap, emptyBudget, formatNumber } from './budgetModel.js'
+import { brandsMap, emptyBudget, formatNumber, withCurrentBrands } from './budgetModel.js'
 import { downloadBudgetPdf } from './budgetPdf.js'
 import ConfirmButton from './ConfirmButton.jsx'
 
@@ -71,13 +71,10 @@ export default function AdminBudgetsPage({ token, onLogout }) {
     try {
       const budget = await fetchBudget(id)
       if (!budget) return
-      let data = budget.data
-      if (!data.brands) {
-        // Guardado antes de que existieran las marcas de referencia: usa las actuales.
-        const res = await fetch(`${API_URL}/api/admin/budget/brands`, { headers: authHeaders })
-        data = { ...data, brands: res.ok ? brandsMap(await res.json()) : {} }
-      }
-      await downloadBudgetPdf(data)
+      // Las marcas que no tenía cargadas al guardarse se completan con las actuales.
+      const res = await fetch(`${API_URL}/api/admin/budget/brands`, { headers: authHeaders })
+      const current = res.ok ? brandsMap(await res.json()) : {}
+      await downloadBudgetPdf({ ...budget.data, brands: withCurrentBrands(budget.data.brands, current) })
     } catch {
       setError('No pudimos generar el PDF.')
     } finally {

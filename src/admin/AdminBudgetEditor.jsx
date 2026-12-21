@@ -16,6 +16,7 @@ import {
   FLOOR_TYPES,
   floorType,
   brandsMap,
+  withCurrentBrands,
   formatFinalPrice,
   formatPlacePrice,
   isRoomComplete,
@@ -143,8 +144,9 @@ export default function AdminBudgetEditor({ token, onUnauthorized, budget, onSav
     })
   const removeRoom = (room) => setData((d) => ({ ...d, rooms: d.rooms.filter((r) => r.id !== room.id) }))
 
-  // Los presupuestos guardados antes de que existieran las marcas usan las actuales.
-  const withBrands = (d) => (d.brands ? d : { ...d, brands: currentBrands || {} })
+  // Las marcas que el presupuesto no tenía cargadas (guardado antes de que existieran, o vacías en
+  // ese momento) se toman de las actuales.
+  const withBrands = (d) => ({ ...d, brands: withCurrentBrands(d.brands, currentBrands) })
 
   const save = async () => {
     setMessage(null)
