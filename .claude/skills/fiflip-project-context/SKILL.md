@@ -76,11 +76,16 @@ No router library — `App.jsx` does simple `pathname` + `pushState`-based
 routing (see the shared `navigate()` helper). Vercel needs SPA rewrites in
 `vercel.json` for `/admin/*` and `/proyecto/:id` to not 404 on direct load.
 
-Auth is a single shared password (`ADMIN_PASSWORD` env var), not per-user
-accounts — `POST /api/admin/login` issues a signed token
-(`ADMIN_TOKEN_SECRET`), and `AdminAuthInterceptor` guards everything under
-`/api/admin/**` except `/login`. This is intentionally minimal (solo admin,
-low stakes) — don't upgrade it to full user management unless asked.
+Auth: the admin logs in with a shared password (`ADMIN_PASSWORD`) or with a
+Google account listed in `ADMIN_EMAILS`; partners and investors log in with
+Google (`POST /api/admin/login/google`, ID token checked against Google's
+`tokeninfo` and `GOOGLE_CLIENT_ID`; frontend needs `VITE_GOOGLE_CLIENT_ID`).
+Either way the backend issues an HMAC-signed token (`ADMIN_TOKEN_SECRET`)
+whose payload is `expiry:ROLE:partnerId` (old tokens with only the expiry
+count as ADMIN). `AdminAuthInterceptor` guards `/api/admin/**` except the
+login endpoints, stores the `Session` on the request, and only lets SOCIO /
+INVERSOR reach `/api/admin/finance/**` and `/api/admin/me`. There are no
+user accounts beyond the partners table — don't build more unless asked.
 
 Portfolio projects (`Project` entity) have: title, description, category
 (`RENOVATION`/`FLIP`), a cover image, `beforeImageUrls`/`afterImageUrls`
@@ -202,6 +207,31 @@ only one the public calculator uses), `PARQUET` (pulir y plastificar) or
 the `pisos` pricing via `RoomItemCatalog.floorPricing` — keys
 `floor_*_m2`, `parquet_polish_*_m2`, `pvc_click_*_m2`, all editable in
 "Precios" under General.
+
+## Gestión (finance) tab
+
+Replaces the per-operation Google Sheets (flip: projection/ROI/TEA,
+expenses by category, labor contract with weekly payments, treasury;
+renovation: client weekly payments vs expenses). Backend module `finance/`
+stores `finance_operations` (type FLIP/REFACCION, status, `memberIds`, and
+`data` = the editor's JSON, opaque like `saved_budgets`), `finance_partners`
+(SOCIO/INVERSOR + Google email) and `finance_capital_movements` (aportes /
+retiros). Type/status/kind are plain strings on purpose (gotcha #8).
+**All math lives in `src/admin/financeModel.js`** (verified against the
+Belaustegui/Amenábar sheets); everything is summarized in USD, ARS amounts
+carry the day's rate.
+
+Permissions are enforced in `FinanceService`: admin does everything; SOCIO
+sees all operations, partners and capital (capital is company-wide) and can
+add/edit/delete only **their own** movements, only in operations where they
+are a member; INVERSOR sees only operations they're in, read-only, no
+capital. Movements are saved one by one through
+`/operations/{id}/movements` (the backend edits only the `movements` array
+and stamps `id`/`createdBy`); the rest of the operation is saved by the
+admin with `expectedUpdatedAt` → 409 if a partner added something meanwhile.
+Partner profit = operation profit (real when closed, projected when open)
+minus investor payouts (% of profit or fixed), split by each operation's
+`shares`. Receipts upload to R2 under `receipts/` (public, unguessable URLs).
 
 ## Design system
 
