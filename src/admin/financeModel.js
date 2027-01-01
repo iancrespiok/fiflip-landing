@@ -165,8 +165,10 @@ export function emptyOperation(type, partners) {
     ...base,
     client: '',
     agreedPrice: '',
-    weeklyPayment: '',
     estimatedCost: '',
+    // Cómo paga el cliente: un anticipo, pagos semanales y un pago final (en % del precio).
+    plan: { upfrontPercent: '30', finalPercent: '10', weeks: '10' },
+    adjustments: [],
     dates: { startAt: '', endAt: '' },
   }
 }
@@ -177,7 +179,8 @@ export function normalizeData(type, data) {
   const base = emptyOperation(type, [])
   const merged = { ...base, ...data, dates: { ...base.dates, ...data?.dates } }
   if (type === 'FLIP') merged.projection = { ...base.projection, ...data?.projection }
-  for (const key of ['movements', 'contracts', 'investors']) if (!Array.isArray(merged[key])) merged[key] = []
+  else merged.plan = { ...base.plan, ...data?.plan }
+  for (const key of ['movements', 'contracts', 'investors', 'adjustments']) if (!Array.isArray(merged[key])) merged[key] = []
   if (!merged.shares || typeof merged.shares !== 'object') merged.shares = {}
   return merged
 }
@@ -265,7 +268,8 @@ export function operationResult(op) {
       if (months > 0) tea = Math.pow(1 + roi, 12 / months) - 1
     }
   } else {
-    projectedProfit = num(data.agreedPrice) > 0 ? num(data.agreedPrice) - num(data.estimatedCost) : NaN
+    const price = renovationPrice(data)
+    projectedProfit = price > 0 ? price - num(data.estimatedCost) : NaN
   }
   // Una operación abierta sin proyección completa no reparte nada (cuenta como 0 en los totales).
   const profitForSplit = isClosed(op) ? realProfit : Number.isFinite(projectedProfit) ? projectedProfit : 0
@@ -293,6 +297,69 @@ export function splitAmongPartners(shares, amount) {
 
 export function sharesTotal(shares) {
   return Object.values(shares || {}).reduce((s, pct) => s + num(pct), 0)
+}
+
+// --- Cobros de una refacción: adicionales, descuentos y cuotas ---
+
+export function emptyAdjustment(fromWeek = 1) {
+  return { id: newId(), kind: 'ADICIONAL', description: '', date: today(), amount: '', fromWeek: String(fromWeek) }
+}
+
+// Un adicional suma y un descuento resta (el monto siempre se carga en positivo).
+export function adjustmentAmount(a) {
+  return a.kind === 'DESCUENTO' ? -num(a.amount) : num(a.amount)
+}
+
+// Precio final: el acordado más los adicionales y menos los descuentos.
+export function renovationPrice(data) {
+  return num(data.agreedPrice) + (data.adjustments || []).reduce((s, a) => s + adjustmentAmount(a), 0)
+}
+
+function addDays(iso, days) {
+  const d = new Date(`${iso}T00:00:00`)
+  d.setDate(d.getDate() + days)
+  return d.toISOString().slice(0, 10)
+}
+
+// Las cuotas del cliente: anticipo, N semanas y pago final. El anticipo y las semanas salen del precio
+// acordado; cada adicional o descuento se prorratea en las semanas que faltan desde la que se eligió
+// ("fromWeek"), de modo que el pago final siga siendo el mismo % del precio final. Si ya no quedan
+// semanas (fromWeek > N), va entero al pago final. Lo cobrado cubre las cuotas en orden.
+export function renovationSchedule(data, collected = 0) {
+  const base = num(data.agreedPrice)
+  const plan = data.plan || {}
+  const up = num(plan.upfrontPercent) / 100
+  const fin = num(plan.finalPercent) / 100
+  const weeks = Math.max(0, Math.floor(num(plan.weeks)))
+  const price = renovationPrice(data)
+
+  const weekly = Array.from({ length: weeks }, () => (weeks ? (base * (1 - up - fin)) / weeks : 0))
+  let final = price * fin
+  for (const a of data.adjustments || []) {
+    const amount = adjustmentAmount(a)
+    const from = Math.max(1, Math.floor(num(a.fromWeek)) || 1)
+    if (from > weeks) {
+      final += amount * (1 - fin)
+      continue
+    }
+    const share = (amount * (1 - fin)) / (weeks - from + 1)
+    for (let k = from; k <= weeks; k++) weekly[k - 1] += share
+  }
+
+  const start = data.dates?.startAt
+  const rows = [
+    { key: 'anticipo', label: 'Anticipo', amount: base * up, date: start || '' },
+    ...weekly.map((amount, i) => ({ key: `s${i + 1}`, week: i + 1, label: `Semana ${i + 1}`, amount, date: start ? addDays(start, 7 * (i + 1)) : '' })),
+    { key: 'final', label: 'Pago final', amount: final, date: start ? addDays(start, 7 * (weeks + 1)) : '' },
+  ]
+  let left = collected
+  for (const r of rows) {
+    r.paid = Math.max(0, Math.min(r.amount, left))
+    left -= r.paid
+  }
+  // La primera semana que todavía no se cobró entera: desde ahí se prorratea un adicional nuevo.
+  const nextWeek = rows.find((r) => r.week && r.paid < r.amount - 0.5)?.week ?? weeks + 1
+  return { rows, price, weeks, nextWeek }
 }
 
 // --- Contratos de mano de obra (la hoja "Albaniles pago") ---

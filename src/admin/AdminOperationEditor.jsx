@@ -7,6 +7,7 @@ import MoneyInput from './MoneyInput.jsx'
 import { parseOperation } from './financeApi.js'
 import {
   contractSummary,
+  emptyAdjustment,
   emptyContract,
   flipProjection,
   formatDate,
@@ -19,6 +20,7 @@ import {
   num,
   operationResult,
   projectedDates,
+  renovationSchedule,
   sharesTotal,
   splitAmongPartners,
   statusesFor,
@@ -325,30 +327,116 @@ function Treasury({ data, op, result }) {
   )
 }
 
-// Refacción para un cliente: lo que paga el cliente (por semana) contra lo que se gasta.
+// Refacción para un cliente: el precio (con adicionales y descuentos), las cuotas y lo cobrado contra lo gastado.
 function RenovationIncome({ data, update }) {
   const t = totals(data)
-  const agreed = num(data.agreedPrice)
   const collected = t.incomes
-  const weekly = num(data.weeklyPayment)
+  const schedule = renovationSchedule(data, collected)
+  const price = schedule.price
+  const adjustments = data.adjustments || []
+  const adjustmentsTotal = price - num(data.agreedPrice)
+  const setPlan = (patch) => update({ plan: { ...data.plan, ...patch } })
+  const setAdjustment = (id, patch) => update({ adjustments: adjustments.map((a) => (a.id === id ? { ...a, ...patch } : a)) })
+  const weeklyPercent = 100 - num(data.plan.upfrontPercent) - num(data.plan.finalPercent)
+
   return (
     <section style={card}>
       <h3 style={{ fontSize: '1.05rem', marginBottom: 6 }}>Cobros del cliente (USD)</h3>
       <p style={{ ...muted, marginBottom: 16 }}>Los pagos que hace el cliente se cargan como ingresos en "Gastos e ingresos".</p>
       <div className="fin-form-grid">
         <MoneyField label="Precio acordado" value={data.agreedPrice} onChange={(v) => update({ agreedPrice: v })} />
-        <MoneyField label="Pago por semana" value={data.weeklyPayment} onChange={(v) => update({ weeklyPayment: v })} />
         <MoneyField label="Costo estimado" value={data.estimatedCost} onChange={(v) => update({ estimatedCost: v })} />
+        <MoneyField label="Anticipo (%)" value={data.plan.upfrontPercent} onChange={(v) => setPlan({ upfrontPercent: v })} />
+        <MoneyField label="Pago final (%)" value={data.plan.finalPercent} onChange={(v) => setPlan({ finalPercent: v })} />
+        <MoneyField label="Semanas" suffix={`(${weeklyPercent.toLocaleString('es-AR')} % en cuotas)`} value={data.plan.weeks} onChange={(v) => setPlan({ weeks: v })} />
       </div>
+      {weeklyPercent < 0 && <p style={{ ...errorText, marginTop: 8 }}>El anticipo y el pago final suman más de 100 %.</p>}
+
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 22, gap: 12, flexWrap: 'wrap' }}>
+        <p style={smallLabel}>Adicionales y descuentos</p>
+        <button
+          type="button"
+          className="btn btn-outline"
+          style={smallBtn}
+          onClick={() => update({ adjustments: [...adjustments, emptyAdjustment(schedule.nextWeek)] })}
+        >
+          + Adicional o descuento
+        </button>
+      </div>
+      <p style={{ ...muted, marginTop: 6 }}>
+        Se reparten en las semanas que faltan (desde la que elijas), así el pago final sigue siendo el {num(data.plan.finalPercent).toLocaleString('es-AR')} % del
+        precio final.
+      </p>
+      {adjustments.map((a) => (
+        <div key={a.id} style={{ border: '2px solid var(--black)', padding: 14, marginTop: 12 }}>
+          <div className="fin-form-grid">
+            <div className="field">
+              <label>Tipo</label>
+              <select value={a.kind} onChange={(e) => setAdjustment(a.id, { kind: e.target.value })}>
+                <option value="ADICIONAL">Adicional</option>
+                <option value="DESCUENTO">Descuento</option>
+              </select>
+            </div>
+            <div className="field">
+              <label>Descripción</label>
+              <input maxLength={200} value={a.description} onChange={(e) => setAdjustment(a.id, { description: e.target.value })} placeholder="Ej: Electricidad" />
+            </div>
+            <DateField label="Fecha" value={a.date} onChange={(v) => setAdjustment(a.id, { date: v })} />
+            <MoneyField label="Monto (USD)" value={a.amount} onChange={(v) => setAdjustment(a.id, { amount: v })} />
+            <div className="field">
+              <label>Se reparte desde</label>
+              <select value={String(Math.min(Math.max(1, num(a.fromWeek) || 1), schedule.weeks + 1))} onChange={(e) => setAdjustment(a.id, { fromWeek: e.target.value })}>
+                {Array.from({ length: schedule.weeks }, (_, i) => (
+                  <option key={i} value={String(i + 1)}>
+                    Semana {i + 1}
+                  </option>
+                ))}
+                <option value={String(schedule.weeks + 1)}>Pago final</option>
+              </select>
+            </div>
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 8 }}>
+            <ConfirmButton label="Quitar" question="¿Quitar?" onConfirm={() => update({ adjustments: adjustments.filter((x) => x.id !== a.id) })} />
+          </div>
+        </div>
+      ))}
+
       <div className="kpi-grid" style={{ marginTop: 18 }}>
+        <Result label="Precio acordado" value={formatUsd(num(data.agreedPrice))} />
+        <Result label="Adicionales y descuentos" value={`${adjustmentsTotal > 0 ? '+' : ''}${formatUsd(adjustmentsTotal)}`} />
+        <Result label="Precio final" value={formatUsd(price)} strong />
         <Result label="Cobrado" value={formatUsd(collected)} />
-        <Result label="Falta cobrar" value={formatUsd(agreed - collected)} />
-        <Result label="% cobrado" value={formatPercent(agreed > 0 ? collected / agreed : NaN)} />
+        <Result label="Falta cobrar" value={formatUsd(price - collected)} />
+        <Result label="% cobrado" value={formatPercent(price > 0 ? collected / price : NaN)} />
         <Result label="Balance actual" value={formatUsd(t.balance)} strong />
-        <Result label="Ganancia esperada" value={formatUsd(agreed - num(data.estimatedCost))} />
+        <Result label="Ganancia esperada" value={formatUsd(price - num(data.estimatedCost))} />
       </div>
-      {weekly > 0 && agreed > collected && (
-        <p style={{ ...muted, marginTop: 12 }}>Quedan unas {Math.ceil((agreed - collected) / weekly)} semanas de pagos.</p>
+
+      {price > 0 && (
+        <div style={{ overflowX: 'auto', marginTop: 18 }}>
+          <table className="fin-table">
+            <thead>
+              <tr>
+                <th>Cuota</th>
+                <th>Fecha estimada</th>
+                <th>Monto</th>
+                <th>Cobrado</th>
+                <th>Falta</th>
+              </tr>
+            </thead>
+            <tbody>
+              {schedule.rows.map((r) => (
+                <tr key={r.key}>
+                  <td style={{ fontWeight: r.week ? 400 : 700 }}>{r.label}</td>
+                  <td>{r.date ? formatDate(r.date) : '—'}</td>
+                  <td>{formatUsd(r.amount)}</td>
+                  <td>{formatUsd(r.paid)}</td>
+                  <td style={{ fontWeight: 700 }}>{r.amount - r.paid > 0.5 ? formatUsd(r.amount - r.paid) : '✓'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   )

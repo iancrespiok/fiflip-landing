@@ -221,6 +221,13 @@ retiros). Type/status/kind are plain strings on purpose (gotcha #8).
 Belaustegui/Amenábar sheets); everything is summarized in USD, ARS amounts
 carry the day's rate.
 
+Renovations (REFACCION) are paid as anticipo % + N weekly cuotas + pago
+final % (`data.plan`, default 30 / 60 in 10 weeks / 10). `data.adjustments`
+holds adicionales / descuentos (positive amount + `kind`); each one is
+prorated over the remaining weeks from its `fromWeek` so the final payment
+stays at the same % of the new price (`renovationSchedule`). Income
+movements cover the cuotas in order. The old `weeklyPayment` field is unused.
+
 Permissions are enforced in `FinanceService`: admin does everything; SOCIO
 sees all operations, partners and capital (capital is company-wide) and can
 add/edit/delete only **their own** movements, only in operations where they
