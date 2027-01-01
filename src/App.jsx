@@ -22,7 +22,8 @@ export default function App() {
 
   // El título de cada proyecto lo pone ProjectDetailPage cuando termina de cargarlo.
   useEffect(() => {
-    if (pathname.startsWith('/admin')) document.title = 'Admin | FiFlip'
+    if (pathname.startsWith('/admin/gestion')) document.title = 'Gestión | FiFlip'
+    else if (pathname.startsWith('/admin')) document.title = 'Admin | FiFlip'
     else if (pathname.startsWith('/presupuesto')) document.title = 'Presupuesto | FiFlip'
     else if (pathname.startsWith('/privacidad')) document.title = 'Privacidad | FiFlip'
     else if (pathname.startsWith('/terminos')) document.title = 'Términos | FiFlip'
@@ -30,7 +31,7 @@ export default function App() {
   }, [pathname])
 
   if (pathname.startsWith('/admin')) {
-    return <AdminApp />
+    return <AdminApp pathname={pathname} />
   }
 
   const projectMatch = pathname.match(/^\/proyecto\/(\d+)/)

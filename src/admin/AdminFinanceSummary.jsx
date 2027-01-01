@@ -107,7 +107,6 @@ export default function AdminFinanceSummary({ operations, partners, capitalMovem
         </section>
       )}
 
-      <FinanceTableStyles />
     </div>
   )
 }
@@ -119,17 +118,5 @@ function Kpi({ label, value, note, strong }) {
       <p style={{ fontSize: '1.6rem', fontWeight: 700, marginTop: 6, fontFamily: "'Archivo Black', sans-serif" }}>{value}</p>
       <p style={{ fontSize: '0.75rem', marginTop: 6, opacity: 0.75 }}>{note}</p>
     </div>
-  )
-}
-
-export function FinanceTableStyles() {
-  return (
-    <style>{`
-      .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
-      .fin-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
-      .fin-table th { text-align: left; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; padding: 8px 10px; border-bottom: 2px solid var(--black); white-space: nowrap; }
-      .fin-table td { padding: 9px 10px; border-bottom: 1px solid var(--gray-200); white-space: nowrap; }
-      .fin-table tbody tr:hover { background: var(--gray-100); }
-    `}</style>
   )
 }
