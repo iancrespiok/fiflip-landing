@@ -238,6 +238,7 @@ export default function AdminOperationWorkspace({ api, me, operation, partners, 
           canDelete={!!modal.movement.id && canChange(modal.movement)}
           onSaved={apply}
           onMessage={setMessage}
+          onSaveClientEmail={isAdmin ? (email) => saveData({ clientEmail: email }) : null}
           onClose={() => setModal(null)}
         />
       )}

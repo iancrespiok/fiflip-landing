@@ -10,14 +10,18 @@ import { errorText, muted, smallBtn } from './financeUi.js'
 // Pop-up para cargar o editar un gasto o un ingreso, con su comprobante. Cada movimiento se guarda
 // solo (aparte del resto de la operación), así un socio carga lo que pagó sin tocar nada más.
 // Un pago del cliente de una refacción puede mandarle un mail avisando que lo recibimos.
-export default function MovementModal({ api, op, initial, canDelete, onSaved, onMessage, onClose }) {
+export default function MovementModal({ api, op, initial, canDelete, onSaved, onMessage, onClose, onSaveClientEmail }) {
   const [form, setForm] = useState(initial)
   const [busy, setBusy] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState('')
   const contracts = op.data.contracts || []
-  const clientEmail = (op.data.clientEmail || '').trim()
-  const canNotify = op.type === 'REFACCION' && form.kind === 'INCOME' && !!clientEmail && !form.notifiedAt
+  const savedEmail = (op.data.clientEmail || '').trim()
+  // Si la operación no tiene el mail del cliente, el admin lo puede cargar acá mismo (se guarda en la operación).
+  const [emailDraft, setEmailDraft] = useState('')
+  const askEmail = !savedEmail && !!onSaveClientEmail
+  const clientEmail = savedEmail || emailDraft.trim()
+  const canNotify = op.type === 'REFACCION' && form.kind === 'INCOME' && !form.notifiedAt && (!!savedEmail || askEmail)
   const [notify, setNotify] = useState(canNotify && !initial.id)
   const isIncome = form.kind === 'INCOME'
   const categories = isIncome ? INCOME_CATEGORIES : EXPENSE_CATEGORIES
@@ -63,6 +67,10 @@ export default function MovementModal({ api, op, initial, canDelete, onSaved, on
       body.rate = Number(body.rate) > 0 ? Number(body.rate) : null
       body.advance = !!body.advance && (isIncome || !!body.contractId)
       if (!body.contractId) delete body.contractId
+      if (notify && askEmail) {
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(clientEmail)) throw new Error('Revisá el mail del cliente.')
+        await onSaveClientEmail(clientEmail)
+      }
       const before = new Set((op.data.movements || []).map((m) => m.id))
       let raw = id
         ? await api.request(`/operations/${op.id}/movements/${id}`, { method: 'PUT', body })
@@ -243,11 +251,17 @@ export default function MovementModal({ api, op, initial, canDelete, onSaved, on
         {canNotify && (
           <label style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 14, fontSize: '0.9rem', cursor: 'pointer' }}>
             <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} />
-            Avisarle al cliente por mail ({clientEmail})
+            Avisarle al cliente por mail{savedEmail && ` (${savedEmail})`}
           </label>
         )}
+        {canNotify && notify && askEmail && (
+          <div className="field" style={{ marginTop: 10 }}>
+            <label>Mail del cliente</label>
+            <input type="email" required maxLength={200} value={emailDraft} onChange={(e) => setEmailDraft(e.target.value)} placeholder="Queda guardado en la operación" />
+          </div>
+        )}
         {form.notifiedAt && <p style={{ ...muted, marginTop: 12 }}>Se le avisó al cliente por mail el {formatDate(form.notifiedAt.slice(0, 10))}.</p>}
-        {op.type === 'REFACCION' && isIncome && !clientEmail && (
+        {op.type === 'REFACCION' && isIncome && !savedEmail && !askEmail && (
           <p style={{ ...muted, marginTop: 12 }}>Para avisarle al cliente por mail, cargá su mail en "Editar datos".</p>
         )}
 
