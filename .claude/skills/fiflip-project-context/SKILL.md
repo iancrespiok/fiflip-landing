@@ -221,12 +221,33 @@ retiros). Type/status/kind are plain strings on purpose (gotcha #8).
 Belaustegui/Amenábar sheets); everything is summarized in USD, ARS amounts
 carry the day's rate.
 
-Renovations (REFACCION) are paid as anticipo % + N weekly cuotas + pago
-final % (`data.plan`, default 30 / 60 in 10 weeks / 10). `data.adjustments`
-holds adicionales / descuentos (positive amount + `kind`); each one is
-prorated over the remaining weeks from its `fromWeek` so the final payment
-stays at the same % of the new price (`renovationSchedule`). Income
-movements cover the cuotas in order. The old `weeklyPayment` field is unused.
+Gestión is its own full-width page at `/admin/gestion` (sections
+`/flips`, `/refacciones`, `/socios`; an operation at `/admin/gestion/:id`),
+rendered by `AdminFinancePage`; the "Gestión" admin tab just navigates
+there, and partners/investors only ever see it. An operation
+(`AdminOperationWorkspace`) is three desktop columns — Gastos, Ingresos /
+Pagos del cliente, Resumen — plus "Proveedores" and "Socios e inversores"
+views. Everything is entered through pop-ups (`MovementModal`,
+`AdjustmentModal`, `ProviderModal`, `OperationDataModal` = "Editar datos")
+and saved immediately (movements via their endpoints, the rest via PUT with
+`expectedUpdatedAt`).
+
+Payment plans (`paymentSchedule` in `financeModel.js`) are shared by the
+client of a renovation (`data.plan`, default 30 % anticipo / 60 % in 10
+weeks / 10 % final) and each provider (`data.contracts[]`, default 0 / 70 /
+30): adicionales/descuentos (`adjustments`, positive amount + `kind`) are
+prorated over the remaining weeks from `fromWeek` so the final payment stays
+the same % of the new total; payments cover cuotas in order except
+`advance: true` movements (adelantos), which go to the final payment first.
+Provider payments are EXPENSE movements with `contractId`; old contracts
+(`weeklyPercent`/`weeks`) are converted in `normalizeData`.
+
+Client payment e-mails: `POST /api/admin/finance/operations/{id}/movements/{movementId}/notify`
+(admin or a SOCIO member) sends "recibimos tu pago" to `data.clientEmail`
+through Resend and stamps the movement's `notifiedAt`. Resend only delivers
+to arbitrary recipients when `MAIL_FROM` is on a domain verified in Resend —
+with the default `onboarding@resend.dev` it only reaches the account owner,
+and the admin sees the 502 error message.
 
 Permissions are enforced in `FinanceService`: admin does everything; SOCIO
 sees all operations, partners and capital (capital is company-wide) and can

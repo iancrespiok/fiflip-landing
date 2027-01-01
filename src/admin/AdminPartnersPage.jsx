@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import ConfirmButton from './ConfirmButton.jsx'
 import MoneyInput from './MoneyInput.jsx'
-import { FinanceTableStyles } from './AdminFinanceSummary.jsx'
 import { formatDate, formatMoney, formatUsd, today, toUsd } from './financeModel.js'
 import { card, errorText, muted, smallBtn } from './financeUi.js'
 
@@ -275,19 +274,6 @@ export default function AdminPartnersPage({ api, isAdmin, partners, capitalMovem
         )}
       </section>
 
-      <FinanceTableStyles />
-      <FinanceFormStyles />
     </div>
-  )
-}
-
-export function FinanceFormStyles() {
-  return (
-    <style>{`
-      .fin-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
-      .fin-form-grid .field input, .fin-form-grid .field select, .fin-form-grid .field textarea { padding: 10px 12px; font-size: 0.95rem; }
-      fieldset.fin-fieldset { border: none; padding: 0; margin: 0; min-width: 0; }
-      fieldset.fin-fieldset:disabled input, fieldset.fin-fieldset:disabled select, fieldset.fin-fieldset:disabled textarea { background: var(--gray-100); border-color: var(--gray-200); color: var(--gray-700); }
-    `}</style>
   )
 }

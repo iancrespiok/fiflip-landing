@@ -124,11 +124,28 @@ export function emptyMovement(kind = 'EXPENSE', currency = 'ARS', rate = '') {
     receiptUrl: '',
     receiptName: '',
     contractId: '',
+    advance: false,
   }
 }
 
+// Planes de pago por defecto: el cliente paga 30 % de anticipo, 60 % en cuotas semanales y 10 % al
+// final; a un proveedor (albañiles, etc.) se le paga 70 % por semana y 30 % al final.
+export const CLIENT_PLAN = { upfrontPercent: '30', finalPercent: '10', weeks: '10' }
+export const PROVIDER_PLAN = { upfrontPercent: '0', finalPercent: '30', weeks: '10' }
+
+// Un proveedor de la operación (la hoja "Albaniles pago"): lo que se le paga, con su plan, sus
+// adicionales y descuentos. Los pagos son gastos con su contractId.
 export function emptyContract() {
-  return { id: newId(), name: 'Albañiles', currency: 'ARS', total: '', weeklyPercent: '70', weeks: '' }
+  return { id: newId(), name: '', service: '', currency: 'ARS', total: '', plan: { ...PROVIDER_PLAN }, adjustments: [], startAt: '' }
+}
+
+// Los contratos viejos guardaban "% en pagos semanales" y semanas sueltos: se pasan al plan.
+function normalizeContract(c) {
+  const plan = c.plan
+    ? { ...PROVIDER_PLAN, ...c.plan }
+    : { upfrontPercent: '0', finalPercent: String(100 - num(c.weeklyPercent ?? 70)), weeks: String(c.weeks ?? '') }
+  const { weeklyPercent, weeks, ...rest } = c // eslint-disable-line no-unused-vars
+  return { service: '', startAt: '', ...rest, plan, adjustments: Array.isArray(c.adjustments) ? c.adjustments : [] }
 }
 
 export function emptyOperation(type, partners) {
@@ -164,10 +181,11 @@ export function emptyOperation(type, partners) {
   return {
     ...base,
     client: '',
+    clientEmail: '',
     agreedPrice: '',
     estimatedCost: '',
     // Cómo paga el cliente: un anticipo, pagos semanales y un pago final (en % del precio).
-    plan: { upfrontPercent: '30', finalPercent: '10', weeks: '10' },
+    plan: { ...CLIENT_PLAN },
     adjustments: [],
     dates: { startAt: '', endAt: '' },
   }
@@ -182,6 +200,7 @@ export function normalizeData(type, data) {
   else merged.plan = { ...base.plan, ...data?.plan }
   for (const key of ['movements', 'contracts', 'investors', 'adjustments']) if (!Array.isArray(merged[key])) merged[key] = []
   if (!merged.shares || typeof merged.shares !== 'object') merged.shares = {}
+  merged.contracts = merged.contracts.map(normalizeContract)
   return merged
 }
 
@@ -321,21 +340,20 @@ function addDays(iso, days) {
   return d.toISOString().slice(0, 10)
 }
 
-// Las cuotas del cliente: anticipo, N semanas y pago final. El anticipo y las semanas salen del precio
-// acordado; cada adicional o descuento se prorratea en las semanas que faltan desde la que se eligió
-// ("fromWeek"), de modo que el pago final siga siendo el mismo % del precio final. Si ya no quedan
-// semanas (fromWeek > N), va entero al pago final. Lo cobrado cubre las cuotas en orden.
-export function renovationSchedule(data, collected = 0) {
-  const base = num(data.agreedPrice)
-  const plan = data.plan || {}
+// Cuotas de un plan de pagos (al cliente o a un proveedor): anticipo, N semanas y pago final. El
+// anticipo y las semanas salen del monto acordado; cada adicional o descuento se prorratea en las
+// semanas que faltan desde la que se eligió ("fromWeek"), así el pago final sigue siendo el mismo %
+// del total final. Si ya no quedan semanas (fromWeek > N), va entero al pago final.
+// Los pagos cubren las cuotas en orden, salvo los adelantos, que se descuentan del pago final.
+export function paymentSchedule({ base, plan = {}, adjustments = [], startAt, payments = [] }) {
   const up = num(plan.upfrontPercent) / 100
   const fin = num(plan.finalPercent) / 100
   const weeks = Math.max(0, Math.floor(num(plan.weeks)))
-  const price = renovationPrice(data)
+  const price = num(base) + adjustments.reduce((s, a) => s + adjustmentAmount(a), 0)
 
-  const weekly = Array.from({ length: weeks }, () => (weeks ? (base * (1 - up - fin)) / weeks : 0))
+  const weekly = Array.from({ length: weeks }, () => (weeks ? (num(base) * (1 - up - fin)) / weeks : 0))
   let final = price * fin
-  for (const a of data.adjustments || []) {
+  for (const a of adjustments) {
     const amount = adjustmentAmount(a)
     const from = Math.max(1, Math.floor(num(a.fromWeek)) || 1)
     if (from > weeks) {
@@ -346,39 +364,48 @@ export function renovationSchedule(data, collected = 0) {
     for (let k = from; k <= weeks; k++) weekly[k - 1] += share
   }
 
-  const start = data.dates?.startAt
   const rows = [
-    { key: 'anticipo', label: 'Anticipo', amount: base * up, date: start || '' },
-    ...weekly.map((amount, i) => ({ key: `s${i + 1}`, week: i + 1, label: `Semana ${i + 1}`, amount, date: start ? addDays(start, 7 * (i + 1)) : '' })),
-    { key: 'final', label: 'Pago final', amount: final, date: start ? addDays(start, 7 * (weeks + 1)) : '' },
+    ...(up > 0 ? [{ key: 'anticipo', label: 'Anticipo', amount: num(base) * up, date: startAt || '', paid: 0 }] : []),
+    ...weekly.map((amount, i) => ({ key: `s${i + 1}`, week: i + 1, label: `Semana ${i + 1}`, amount, date: startAt ? addDays(startAt, 7 * (i + 1)) : '', paid: 0 })),
+    { key: 'final', label: 'Pago final', amount: final, date: startAt ? addDays(startAt, 7 * (weeks + 1)) : '', paid: 0 },
   ]
-  let left = collected
+  const finalRow = rows[rows.length - 1]
+  const advances = payments.filter((p) => p.advance).reduce((s, p) => s + num(p.amount), 0)
+  const regular = payments.filter((p) => !p.advance).reduce((s, p) => s + num(p.amount), 0)
+  finalRow.paid = Math.max(0, Math.min(finalRow.amount, advances))
+  let left = regular + advances - finalRow.paid
   for (const r of rows) {
-    r.paid = Math.max(0, Math.min(r.amount, left))
-    left -= r.paid
+    const pay = Math.max(0, Math.min(r.amount - r.paid, left))
+    r.paid += pay
+    left -= pay
   }
-  // La primera semana que todavía no se cobró entera: desde ahí se prorratea un adicional nuevo.
+  const paid = regular + advances
+  // La primera semana que todavía no se pagó entera: desde ahí se prorratea un adicional nuevo.
   const nextWeek = rows.find((r) => r.week && r.paid < r.amount - 0.5)?.week ?? weeks + 1
-  return { rows, price, weeks, nextWeek }
+  const nextRow = rows.find((r) => r.paid < r.amount - 0.5)
+  return { rows, price, weeks, nextWeek, nextRow, paid, advances, remaining: price - paid, paidPercent: price > 0 ? paid / price : NaN }
 }
 
-// --- Contratos de mano de obra (la hoja "Albaniles pago") ---
+// Lo que paga el cliente de una refacción: los ingresos de la operación.
+export function clientSchedule(data) {
+  const payments = (data.movements || []).filter((m) => m.kind === 'INCOME').map((m) => ({ amount: movementUsd(m), advance: !!m.advance }))
+  return paymentSchedule({ base: data.agreedPrice, plan: data.plan, adjustments: data.adjustments, startAt: data.dates?.startAt, payments })
+}
 
-export function contractSummary(contract, movements) {
-  const total = num(contract.total)
-  const weeklyPart = total * (num(contract.weeklyPercent) / 100)
-  const weeks = num(contract.weeks)
-  const weekly = weeks > 0 ? weeklyPart / weeks : 0
-  const finalPayment = total - weeklyPart
-  // Los pagos se cargan como gastos vinculados al contrato; se suman en la moneda del contrato.
-  const payments = (movements || []).filter((m) => m.contractId === contract.id && m.kind !== 'INCOME')
-  const paid = payments.reduce((s, m) => {
-    if (m.currency === contract.currency) return s + num(m.amount)
-    return s + (contract.currency === 'ARS' ? movementUsd(m) * num(m.rate) : movementUsd(m))
-  }, 0)
-  const remaining = total - paid
-  const paidPercent = total > 0 ? paid / total : NaN
-  return { total, weekly, finalPayment, paid, remaining, paidPercent, payments: payments.length }
+// Lo que se le paga a un proveedor: los gastos vinculados a su contrato, en la moneda del contrato.
+export function contractPayments(contract, movements) {
+  return (movements || []).filter((m) => m.contractId === contract.id && m.kind !== 'INCOME')
+}
+
+export function inContractCurrency(m, contract) {
+  if (m.currency === contract.currency) return num(m.amount)
+  return contract.currency === 'ARS' ? movementUsd(m) * num(m.rate) : movementUsd(m)
+}
+
+export function contractSchedule(contract, data) {
+  const payments = contractPayments(contract, data.movements).map((m) => ({ amount: inContractCurrency(m, contract), advance: !!m.advance }))
+  const startAt = contract.startAt || data.dates?.startAt || data.dates?.worksStartAt
+  return paymentSchedule({ base: contract.total, plan: contract.plan, adjustments: contract.adjustments, startAt, payments })
 }
 
 // --- Capital de la empresa y de cada socio ---
