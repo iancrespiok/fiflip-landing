@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import AdminProviders from './AdminProviders.jsx'
 import MoneyInput from './MoneyInput.jsx'
 import MovementModal from './MovementModal.jsx'
 import OperationDataModal from './OperationDataModal.jsx'
 import { AdjustmentModal } from './PlanModals.jsx'
+import { fetchDolar, savedDolarType } from './dolar.js'
 import { parseOperation } from './financeApi.js'
 import {
   EXPENSE_CATEGORIES,
@@ -19,6 +20,7 @@ import {
   formatUsd,
   isClosed,
   memberIds,
+  movementArs,
   movementUsd,
   newId,
   num,
@@ -41,6 +43,22 @@ export default function AdminOperationWorkspace({ api, me, operation, partners, 
   const [view, setView] = useState('cuentas')
   const [modal, setModal] = useState(null) // { kind: 'movement' | 'data' | 'adjustment', ... }
   const [message, setMessage] = useState(null) // { type: 'ok' | 'error' | 'conflict', text }
+  const [display, setDisplay] = useState(savedDisplay) // ver los movimientos en USD o en ARS
+  const [todayRate, setTodayRate] = useState(null) // para pasar a pesos lo que no tiene cotización
+
+  useEffect(() => {
+    if (display !== 'ARS' || todayRate) return
+    fetchDolar(null, savedDolarType()).then((r) => r && setTodayRate(r.rate))
+  }, [display, todayRate])
+
+  const changeDisplay = (value) => {
+    setDisplay(value)
+    try {
+      localStorage.setItem(DISPLAY_KEY, value)
+    } catch {
+      // sin almacenamiento: vuelve a USD la próxima vez
+    }
+  }
 
   const isAdmin = me.role === 'ADMIN'
   const isFlip = op.type === 'FLIP'
@@ -116,6 +134,7 @@ export default function AdminOperationWorkspace({ api, me, operation, partners, 
           {subtitle && <p style={{ ...muted, marginTop: 4 }}>{subtitle}</p>}
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          {view === 'cuentas' && <CurrencySwitch value={display} onChange={changeDisplay} />}
           {views.map((v) => (
             <button key={v.key} className={view === v.key ? 'btn' : 'btn btn-outline'} style={{ padding: '10px 16px', fontSize: '0.8rem' }} onClick={() => setView(v.key)}>
               {v.label}
@@ -157,6 +176,8 @@ export default function AdminOperationWorkspace({ api, me, operation, partners, 
             partners={partners}
             canAdd={canAdd}
             canChange={canChange}
+            display={display}
+            todayRate={todayRate}
             onAdd={() => newExpense()}
             addLabel="+ Gasto"
             onOpen={openMovement}
@@ -170,6 +191,8 @@ export default function AdminOperationWorkspace({ api, me, operation, partners, 
             partners={partners}
             canAdd={canAdd}
             canChange={canChange}
+            display={display}
+            todayRate={todayRate}
             onAdd={newIncome}
             addLabel={isFlip ? '+ Ingreso' : '+ Pago'}
             onOpen={openMovement}
@@ -238,6 +261,49 @@ export default function AdminOperationWorkspace({ api, me, operation, partners, 
   )
 }
 
+const DISPLAY_KEY = 'fiflip_fin_moneda'
+
+function savedDisplay() {
+  try {
+    return localStorage.getItem(DISPLAY_KEY) === 'ARS' ? 'ARS' : 'USD'
+  } catch {
+    return 'USD'
+  }
+}
+
+// Selector USD / ARS para los montos de las columnas.
+function CurrencySwitch({ value, onChange }) {
+  return (
+    <div role="group" aria-label="Ver montos en" style={{ display: 'inline-flex', border: '2px solid var(--black)' }}>
+      {[
+        ['USD', 'US$'],
+        ['ARS', '$ Pesos'],
+      ].map(([key, label]) => (
+        <button
+          key={key}
+          type="button"
+          aria-pressed={value === key}
+          onClick={() => onChange(key)}
+          style={{
+            padding: '8px 14px',
+            fontSize: '0.78rem',
+            fontWeight: 700,
+            fontFamily: 'inherit',
+            textTransform: 'uppercase',
+            letterSpacing: '0.04em',
+            border: 'none',
+            cursor: 'pointer',
+            background: value === key ? 'var(--black)' : 'var(--white)',
+            color: value === key ? 'var(--white)' : 'var(--black)',
+          }}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 // La descripción sugerida para el próximo pago del cliente: la cuota que sigue.
 function suggestedIncome(op) {
   if (op.type !== 'REFACCION' || !num(op.data.agreedPrice)) return ''
@@ -247,11 +313,13 @@ function suggestedIncome(op) {
 
 // Una columna de movimientos (gastos o ingresos): total arriba, botón para agregar y la lista. Tocar
 // una fila abre el pop-up para editarla.
-function MovementsColumn({ title, kind, movements, contracts, partners, canAdd, canChange, onAdd, addLabel, onOpen, filterable }) {
+function MovementsColumn({ title, kind, movements, contracts, partners, canAdd, canChange, onAdd, addLabel, onOpen, filterable, display, todayRate }) {
   const [filter, setFilter] = useState('')
   const own = movements.filter((m) => (kind === 'INCOME' ? m.kind === 'INCOME' : m.kind !== 'INCOME'))
   const visible = own.filter((m) => !filter || m.category === filter).sort((a, b) => (b.date || '').localeCompare(a.date || ''))
-  const total = visible.reduce((s, m) => s + movementUsd(m), 0)
+  const inArs = display === 'ARS'
+  const total = visible.reduce((s, m) => s + (inArs ? movementArs(m, todayRate).value : movementUsd(m)), 0)
+  const approx = inArs && visible.some((m) => movementArs(m, todayRate).approx)
   const used = EXPENSE_CATEGORIES.filter((c) => own.some((m) => m.category === c.key))
   const contractName = (id) => contracts.find((c) => c.id === id)?.name
   const who = (m) => (m.createdBy ? partners.find((p) => p.id === m.createdBy)?.name || 'Socio' : null)
@@ -261,7 +329,10 @@ function MovementsColumn({ title, kind, movements, contracts, partners, canAdd, 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
         <div>
           <h3 style={{ fontSize: '1.05rem' }}>{title}</h3>
-          <p style={{ fontSize: '1.5rem', fontWeight: 700, marginTop: 2 }}>{formatUsd(total)}</p>
+          <p style={{ fontSize: '1.5rem', fontWeight: 700, marginTop: 2 }}>
+            {approx && '≈ '}
+            {inArs ? formatMoney(total, 'ARS') : formatUsd(total)}
+          </p>
           <p style={muted}>
             {visible.length} {visible.length === 1 ? 'movimiento' : 'movimientos'}
             {filter && ` de ${categoryLabel(filter)}`}
@@ -313,8 +384,7 @@ function MovementsColumn({ title, kind, movements, contracts, partners, canAdd, 
                       </div>
                     </td>
                     <td className="num">
-                      <div style={{ fontWeight: 700 }}>{formatUsd(movementUsd(m))}</div>
-                      {m.currency === 'ARS' && <div style={{ ...muted, fontSize: '0.76rem' }}>{formatMoney(num(m.amount), 'ARS')}</div>}
+                      <Amount m={m} inArs={inArs} todayRate={todayRate} />
                     </td>
                     <td>
                       {m.receiptUrl ? (
@@ -331,6 +401,28 @@ function MovementsColumn({ title, kind, movements, contracts, partners, canAdd, 
         )}
       </div>
     </section>
+  )
+}
+
+// El monto de un movimiento en la moneda elegida; abajo, en gris, el original si es otra moneda.
+function Amount({ m, inArs, todayRate }) {
+  if (!inArs) {
+    return (
+      <>
+        <div style={{ fontWeight: 700 }}>{formatUsd(movementUsd(m))}</div>
+        {m.currency === 'ARS' && <div style={{ ...muted, fontSize: '0.76rem' }}>{formatMoney(num(m.amount), 'ARS')}</div>}
+      </>
+    )
+  }
+  const ars = movementArs(m, todayRate)
+  return (
+    <>
+      <div style={{ fontWeight: 700 }} title={ars.approx ? 'Sin cotización guardada: calculado con el dólar de hoy' : undefined}>
+        {ars.approx && '≈ '}
+        {formatMoney(ars.value, 'ARS')}
+      </div>
+      {m.currency === 'USD' && <div style={{ ...muted, fontSize: '0.76rem' }}>{formatUsd(num(m.amount))}</div>}
+    </>
   )
 }
 

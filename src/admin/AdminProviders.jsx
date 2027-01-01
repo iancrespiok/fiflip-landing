@@ -153,16 +153,18 @@ function ProviderCard({ contract: c, data, isAdmin, canAdd, canChange, onEdit, o
         <Line label="Restante" value={money(s.remaining)} strong />
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 18, marginTop: 18 }}>
-        <div>
-          <p style={{ ...smallLabel, marginBottom: 6 }}>Cuotas</p>
+      <div style={{ marginTop: 18 }}>
+        <p style={{ ...smallLabel, marginBottom: 6 }}>Cuotas</p>
+        <div style={{ overflowX: 'auto' }}>
           <ScheduleTable schedule={s} currency={c.currency} />
         </div>
-        <div>
-          <p style={{ ...smallLabel, marginBottom: 6 }}>Pagos ({payments.length})</p>
-          {payments.length === 0 ? (
-            <p style={muted}>Todavía no hay pagos.</p>
-          ) : (
+      </div>
+      <div style={{ marginTop: 18 }}>
+        <p style={{ ...smallLabel, marginBottom: 6 }}>Pagos ({payments.length})</p>
+        {payments.length === 0 ? (
+          <p style={muted}>Todavía no hay pagos.</p>
+        ) : (
+          <div style={{ overflowX: 'auto' }}>
             <table className="fin-table">
               <tbody>
                 {payments.map((m) => (
@@ -178,8 +180,8 @@ function ProviderCard({ contract: c, data, isAdmin, canAdd, canChange, onEdit, o
                 ))}
               </tbody>
             </table>
-          )}
-        </div>
+          </div>
+        )}
       </div>
     </section>
   )
