@@ -78,6 +78,14 @@ export function movementUsd(m) {
   return toUsd(m.amount, m.currency, m.rate)
 }
 
+// Un movimiento en pesos: los de pesos tal cual; los de dólares, con la cotización que tienen (o con la
+// de hoy si no tienen, y entonces es aproximado).
+export function movementArs(m, fallbackRate) {
+  if (m.currency === 'ARS') return { value: num(m.amount), approx: false }
+  const rate = num(m.rate) || num(fallbackRate)
+  return { value: num(m.amount) * rate, approx: !num(m.rate) }
+}
+
 export function formatUsd(n) {
   if (!Number.isFinite(n)) return '—'
   const rounded = Math.round(n)

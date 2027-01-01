@@ -242,6 +242,14 @@ the same % of the new total; payments cover cuotas in order except
 Provider payments are EXPENSE movements with `contractId`; old contracts
 (`weeklyPercent`/`weeks`) are converted in `normalizeData`.
 
+Exchange rates: `src/admin/dolar.js` fills the "cotización" of a new
+movement automatically (venta; today from dolarapi.com, past dates from
+api.argentinadatos.com, falling back to the previous business day; type
+oficial/blue/MEP remembered per browser, default oficial — it matches the
+rates used in the old sheets). USD movements also store the day's rate so
+the Gastos/Ingresos columns can be shown in pesos (US$ / $ Pesos switch);
+movements without a stored rate use today's rate and show "≈".
+
 Client payment e-mails: `POST /api/admin/finance/operations/{id}/movements/{movementId}/notify`
 (admin or a SOCIO member) sends "recibimos tu pago" to `data.clientEmail`
 through Resend and stamps the movement's `notifiedAt`. Resend only delivers

@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import ConfirmButton from './ConfirmButton.jsx'
 import MoneyInput from './MoneyInput.jsx'
+import { DOLAR_TYPES, fetchDolar, saveDolarType, savedDolarType } from './dolar.js'
 import { parseOperation } from './financeApi.js'
-import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, clientSchedule, formatDate, formatUsd, movementUsd } from './financeModel.js'
+import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, clientSchedule, formatDate, formatMoney, formatUsd, movementUsd } from './financeModel.js'
 import { Modal } from './financeParts.jsx'
 import { errorText, muted, smallBtn } from './financeUi.js'
 
@@ -24,6 +25,33 @@ export default function MovementModal({ api, op, initial, canDelete, onSaved, on
 
   const set = (patch) => setForm((f) => ({ ...f, ...patch }))
 
+  // La cotización se busca sola (según la fecha y el tipo de dólar) mientras no se escriba a mano. Al
+  // editar un movimiento se respeta la que tiene, salvo que se cambie la fecha, la moneda o el tipo.
+  const [dolarType, setDolarType] = useState(savedDolarType)
+  const [autoRate, setAutoRate] = useState(!initial.id)
+  const [rateInfo, setRateInfo] = useState(null) // { status: 'loading' | 'ok' | 'error', date }
+  useEffect(() => {
+    if (!autoRate) return
+    let cancelled = false
+    setRateInfo({ status: 'loading' })
+    fetchDolar(form.date, dolarType).then((r) => {
+      if (cancelled) return
+      if (r) {
+        setForm((f) => ({ ...f, rate: String(r.rate) }))
+        setRateInfo({ status: 'ok', date: r.date })
+      } else {
+        setRateInfo({ status: 'error' })
+      }
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [autoRate, form.date, dolarType])
+  const setAndRefetch = (patch) => {
+    set(patch)
+    setAutoRate(true)
+  }
+
   const save = async (e) => {
     e.preventDefault()
     setError('')
@@ -31,7 +59,8 @@ export default function MovementModal({ api, op, initial, canDelete, onSaved, on
     try {
       const { id, createdBy, ...body } = form // eslint-disable-line no-unused-vars
       body.amount = Number(body.amount)
-      body.rate = body.currency === 'ARS' ? Number(body.rate) : null
+      // También los de dólares guardan la cotización del día, para poder verlos en pesos.
+      body.rate = Number(body.rate) > 0 ? Number(body.rate) : null
       body.advance = !!body.advance && (isIncome || !!body.contractId)
       if (!body.contractId) delete body.contractId
       const before = new Set((op.data.movements || []).map((m) => m.id))
@@ -114,11 +143,11 @@ export default function MovementModal({ api, op, initial, canDelete, onSaved, on
           </div>
           <div className="field">
             <label>Fecha</label>
-            <input type="date" required value={form.date} onChange={(e) => set({ date: e.target.value })} />
+            <input type="date" required value={form.date} onChange={(e) => setAndRefetch({ date: e.target.value })} />
           </div>
           <div className="field">
             <label>Moneda</label>
-            <select value={form.currency} onChange={(e) => set({ currency: e.target.value })}>
+            <select value={form.currency} onChange={(e) => setAndRefetch({ currency: e.target.value })}>
               <option value="ARS">Pesos (ARS)</option>
               <option value="USD">Dólares (USD)</option>
             </select>
@@ -127,12 +156,42 @@ export default function MovementModal({ api, op, initial, canDelete, onSaved, on
             <label>Monto</label>
             <MoneyInput required value={form.amount} onChange={(v) => set({ amount: v })} />
           </div>
-          {form.currency === 'ARS' && (
-            <div className="field">
-              <label>Cotización del día</label>
-              <MoneyInput required value={form.rate} onChange={(v) => set({ rate: v })} placeholder="ARS por USD" />
-            </div>
-          )}
+          <div className="field">
+            <label>
+              Dólar{' '}
+              <select
+                value={dolarType}
+                onChange={(e) => {
+                  setDolarType(e.target.value)
+                  saveDolarType(e.target.value)
+                  setAutoRate(true)
+                }}
+                style={{ border: 'none', padding: 0, font: 'inherit', textTransform: 'inherit', background: 'transparent', cursor: 'pointer', textDecoration: 'underline' }}
+              >
+                {DOLAR_TYPES.map((t) => (
+                  <option key={t.key} value={t.key}>
+                    {t.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <MoneyInput
+              required={form.currency === 'ARS'}
+              value={form.rate}
+              onChange={(v) => {
+                set({ rate: v })
+                setAutoRate(false)
+                setRateInfo(null)
+              }}
+              placeholder="ARS por USD"
+            />
+            <span style={{ ...muted, fontSize: '0.75rem', marginTop: 4, display: 'block' }}>
+              {rateInfo?.status === 'loading' && 'Buscando cotización…'}
+              {rateInfo?.status === 'ok' && `Venta ${DOLAR_TYPES.find((t) => t.key === dolarType).label.toLowerCase()} del ${formatDate(rateInfo.date)}`}
+              {rateInfo?.status === 'error' && 'No encontramos la cotización: cargala a mano.'}
+              {!rateInfo && (autoRate ? '' : 'Cargada a mano')}
+            </span>
+          </div>
           {!isIncome && contracts.length > 0 && (
             <div className="field">
               <label>Proveedor</label>
@@ -175,7 +234,11 @@ export default function MovementModal({ api, op, initial, canDelete, onSaved, on
           {uploading && <span style={muted}>Subiendo…</span>}
         </div>
 
-        {form.amount && form.currency === 'ARS' && Number(form.rate) > 0 && <p style={{ ...muted, marginTop: 10 }}>= {formatUsd(movementUsd(form))}</p>}
+        {form.amount && Number(form.rate) > 0 && (
+          <p style={{ ...muted, marginTop: 10 }}>
+            = {form.currency === 'ARS' ? formatUsd(movementUsd(form)) : formatMoney(Number(form.amount) * Number(form.rate), 'ARS')}
+          </p>
+        )}
 
         {canNotify && (
           <label style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 14, fontSize: '0.9rem', cursor: 'pointer' }}>
